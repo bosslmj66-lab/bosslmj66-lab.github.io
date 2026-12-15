@@ -1,0 +1,21 @@
+# 하늘정원더파티 — 검색엔진 수집 안내 (호스트 루트)
+# 손님용 페이지는 /quote/promo.html 하나이고, 예약실·견적 도구는 검색에 노출하지 않습니다.
+
+User-agent: *
+Allow: /
+Allow: /quote/promo.html
+Allow: /quote/assets/
+Disallow: /quote/index.html
+Disallow: /quote/catering.html
+Disallow: /quote/Code.gs
+Disallow: /quote/README.md
+
+# 네이버 검색 로봇 (Yeti)
+User-agent: Yeti
+Allow: /
+Allow: /quote/promo.html
+Allow: /quote/assets/
+Disallow: /quote/index.html
+Disallow: /quote/catering.html
+
+Sitemap: https://bosslmj66-lab.github.io/quote/sitemap.xml
