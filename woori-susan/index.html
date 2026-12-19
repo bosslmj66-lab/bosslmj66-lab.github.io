@@ -363,9 +363,9 @@ footer a{color:#bae6fd;text-decoration:none;font-weight:800}
     </div>
 
     <div class="row">
-      <div><label>인원(명)</label><input type="number" id="people" min="1" max="200" inputmode="numeric" placeholder="예: 4"></div>
+      <div><label>인원(명)</label><input type="number" id="people" autocomplete="off" min="1" max="200" inputmode="numeric" placeholder="예: 4"></div>
       <div><label id="howLabel">수령 방법</label>
-        <select id="how">
+        <select id="how" autocomplete="off">
           <option>전화 주문</option>
           <option>홀 식사</option>
           <option selected>포장(직접 수령)</option>
@@ -381,20 +381,20 @@ footer a{color:#bae6fd;text-decoration:none;font-weight:800}
       <button type="button" class="pick" data-fixed="19:00" onclick="setFixedTime('19:00',this)">오후 7시</button>
     </div>
     <div class="row">
-      <div><label>날짜</label><input type="date" id="date"></div>
-      <div><label id="timeLabel">수령 시간</label><input type="time" id="time" min="11:00" max="22:30"></div>
+      <div><label>날짜</label><input type="date" id="date" autocomplete="off"></div>
+      <div><label id="timeLabel">수령 시간</label><input type="time" id="time" autocomplete="off" min="11:00" max="22:30"></div>
     </div>
     <label>성함 <span class="opt">선택 · 예약 확인용</span></label>
-    <input type="text" id="name" placeholder="예: 홍길동" autocomplete="name">
+    <input type="text" id="name" placeholder="예: 홍길동" autocomplete="off">
     <label>주문자 연락처 <span class="opt">홀·포장·배달 필수 · 휴대폰 11자리</span></label>
-    <input type="tel" id="phone" placeholder="예: 010-0000-0000" autocomplete="tel" inputmode="tel">
+    <input type="tel" id="phone" placeholder="예: 010-0000-0000" autocomplete="off" inputmode="tel">
     <div class="delivery-only" id="deliveryFields">
       <label>배달 주소</label>
-      <input type="text" id="address" placeholder="예: 양벌동 ○○아파트 101동 1001호" autocomplete="street-address">
+      <input type="text" id="address" placeholder="예: 양벌동 ○○아파트 101동 1001호" autocomplete="off">
       <p class="delivery-note">배달 가능 지역과 배달비는 주소에 따라 달라 전화로 확인 후 확정됩니다. 문자를 보내신 뒤 전화로 한 번 확인해 주세요.</p>
     </div>
     <label>요청 사항 <span class="opt">선택</span></label>
-    <textarea id="memo" rows="3" placeholder="예: 아이 동반, 덜 맵게"></textarea>
+    <textarea id="memo" autocomplete="off" rows="3" placeholder="예: 아이 동반, 덜 맵게"></textarea>
 
     <div class="result" id="result" aria-live="polite"></div>
     <div class="sendrow">
@@ -938,9 +938,45 @@ $('time').addEventListener('input', () => { clearTimePicks(); build(); });
 ['date','memo','name','address'].forEach(id => $(id).addEventListener('input', build));
 [$('smsBtn'), $('smsLink')].forEach(a => a.addEventListener('click', e => {
   const r = build();
-  if(r.missing.length){ e.preventDefault(); focusFirstMissing(r.missing); }
+  if(r.missing.length){ e.preventDefault(); focusFirstMissing(r.missing); return; }
+  /* 문자 앱으로 넘긴 뒤 입력 정보를 비워 다음 고객에게 남지 않게 합니다 */
+  setTimeout(clearOrderState, 800);
 }));
 
+/* 이전 고객 정보가 남지 않도록 이름·연락처·주소·선택 메뉴를 모두 비웁니다.
+   페이지 열 때(뒤로가기 복원 포함)와 주문(문자·복사) 뒤에 자동으로 실행됩니다. */
+function clearOrderState(){
+  lineItems.clear();
+  refreshProductCards();
+  ['name','phone','address','memo','people','time'].forEach(id => { $(id).value = ''; });
+  const today = getTodayStr();
+  $('date').value = today;
+  $('date').min = today;
+  basis = '인원에 맞춰 상담';
+  document.querySelectorAll('#basisRow .pick').forEach(x => x.classList.toggle('on', x.dataset.v === basis));
+  clearTimePicks();
+  syncPeoplePicks();
+  const photoBox = $('menuPhoto');
+  if(photoBox){
+    photoBox.hidden = true;
+    $('menuPhotoImg').removeAttribute('src');
+    $('menuPhotoImg').alt = '';
+    $('menuPhotoName').textContent = '';
+    $('menuPhotoTitle').textContent = '';
+  }
+  const fallback = $('copyFallback');
+  if(fallback) fallback.remove();
+  galleryCat = '회';
+  productCat = '회';
+  document.querySelectorAll('#galleryTabs .gtab').forEach(t => {
+    const active = (t.dataset.cat === galleryCat);
+    t.classList.toggle('on', active);
+    t.setAttribute('aria-pressed', String(active));
+  });
+  renderGallery();
+  applyProductFilter();
+  setKindByName('포장 주문'); /* 구분·수령 방법·배달 주소 칸까지 처음 상태로, build() 포함 */
+}
 function showToast(msg){
   const t = $('toast');
   t.textContent = msg;
@@ -977,10 +1013,10 @@ function copyText(){
   const text = r.text;
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(text)
-      .then(() => showToast('✓ 복사됐습니다! 문자나 카톡에 바로 붙여넣으세요.'))
-      .catch(() => { if(legacyCopy(text)) showToast('✓ 복사됐습니다! 문자나 카톡에 바로 붙여넣으세요.'); else selectResultFallback(text); });
+      .then(() => { clearOrderState(); showToast('✓ 복사됐습니다! 입력 정보는 지웠으니 문자나 카톡에 붙여넣으세요.'); })
+      .catch(() => { if(legacyCopy(text)){ clearOrderState(); showToast('✓ 복사됐습니다! 입력 정보는 지웠으니 문자나 카톡에 붙여넣으세요.'); } else selectResultFallback(text); });
   } else {
-    if(legacyCopy(text)) showToast('✓ 복사됐습니다! 문자나 카톡에 바로 붙여넣으세요.');
+    if(legacyCopy(text)){ clearOrderState(); showToast('✓ 복사됐습니다! 입력 정보는 지웠으니 문자나 카톡에 붙여넣으세요.'); }
     else selectResultFallback(text);
   }
 }
@@ -1109,7 +1145,8 @@ renderProducts();
 applyProductFilter();
 injectMenuStructuredData();
 renderGallery();
-setKindByName('포장 주문');
+clearOrderState(); /* 열 때마다 빈 주문서로 시작 */
+window.addEventListener('pageshow', clearOrderState); /* 뒤로가기·문자 앱에서 돌아올 때도 이전 정보 제거 */
 
 if(typeof module !== 'undefined') module.exports = {buildOrder, PRODUCTS, TODAY_NOTICE, SMS_PHONE, dateTimeError, isValidMobile};
 </script>
