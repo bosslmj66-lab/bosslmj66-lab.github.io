@@ -882,7 +882,20 @@ function buildOrder(s){
   if(s.basis) t += '구성: ' + s.basis + '\n';
   if(s.memo) t += '요청: ' + s.memo + '\n';
   t += hasUnpriced ? '오늘 생선과 가격 확인 부탁드립니다.' : '오늘 생선과 주문 확인 부탁드립니다.';
-  return {text: t, missing: missing, total: total, hasUnpriced: hasUnpriced};
+  /* 사장님 장부 연동: 문자·복사본에만 장부 등록 링크를 붙입니다(화면 표시에는 안 보임).
+     사장님이 문자 속 링크를 누르고 비밀번호를 넣으면 예약·문의 장부에 자동 등록됩니다. */
+  let sendText = t;
+  if(!missing.length){
+    const payload = {k:s.kind, n:s.name||'', p:s.phone||'', d:s.date||'', tm:s.time||'',
+      c:Number(s.people)||0, h:s.how||'', a:s.address||'', b:s.basis||'', m:s.memo||'',
+      total: total, up: hasUnpriced?1:0,
+      i: items.map(i=>[i.name, i.size||'', i.qty, (i.price===null||i.price===undefined)?null:i.price])};
+    const enc = btoa(unescape(encodeURIComponent(JSON.stringify(payload))))
+      .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    sendText = t + '\n\n[사장님 장부 등록] 아래 링크를 누르면 장부에 자동 등록됩니다.\n'
+      + 'https://bosslmj66-lab.github.io/woori-susan-admin/#o=' + enc;
+  }
+  return {text: t, sendText: sendText, missing: missing, total: total, hasUnpriced: hasUnpriced};
 }
 
 function build(){
@@ -910,7 +923,7 @@ function build(){
     $('result').appendChild(m);
   }
   const sep = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? '&' : '?';
-  const href = 'sms:' + SMS_PHONE.replace(/[^0-9+]/g, '') + sep + 'body=' + encodeURIComponent(r.text);
+  const href = 'sms:' + SMS_PHONE.replace(/[^0-9+]/g, '') + sep + 'body=' + encodeURIComponent(r.sendText || r.text);
   [$('smsBtn'), $('smsLink')].forEach(a => {
     a.href = ready ? href : '#order';
     a.classList.toggle('disabled', !ready);
@@ -1010,7 +1023,7 @@ function selectResultFallback(text){
 function copyText(){
   const r = build();
   if(r.missing.length){ focusFirstMissing(r.missing); return; }
-  const text = r.text;
+  const text = r.sendText || r.text;
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(text)
       .then(() => { clearOrderState(); showToast('✓ 복사됐습니다! 입력 정보는 지웠으니 문자나 카톡에 붙여넣으세요.'); })
