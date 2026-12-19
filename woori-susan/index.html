@@ -829,6 +829,28 @@ function goKind(name){
 }
 
 /* 주문서 생성 + 검증. items: [{name, size, qty, price}] price null = 가격 전화 확인 */
+/* ── 사장님 장부 자동 연동 ──
+   order-api.json 에 구글 시트 연동 주소가 들어가면, 주문 문자·복사 시
+   주문이 사장님 장부로 자동 전송됩니다(사장님이 링크를 누를 필요 없음). */
+let ORDER_API = '';
+fetch('order-api.json', {cache:'no-store'}).then(r => r.ok ? r.json() : null)
+  .then(cfg => { if(cfg && cfg.api){ ORDER_API = String(cfg.api); build(); } }).catch(() => {});
+let lastSentKey = '';
+function sendOrderToSheet(r){
+  if(!ORDER_API || !r || !r.payload) return;
+  const key = JSON.stringify(r.payload);
+  if(key === lastSentKey) return;
+  lastSentKey = key;
+  const order = Object.assign({}, r.payload, {
+    id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+  });
+  try{
+    fetch(ORDER_API, {method:'POST', mode:'no-cors', keepalive:true,
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({action:'order', order: order})}).catch(() => {});
+  }catch(e){}
+}
+
 function buildOrder(s){
   const missing = [];
   const items = s.items || [];
@@ -885,17 +907,21 @@ function buildOrder(s){
   /* 사장님 장부 연동: 문자·복사본에만 장부 등록 링크를 붙입니다(화면 표시에는 안 보임).
      사장님이 문자 속 링크를 누르고 비밀번호를 넣으면 예약·문의 장부에 자동 등록됩니다. */
   let sendText = t;
+  let payload = null;
   if(!missing.length){
-    const payload = {k:s.kind, n:s.name||'', p:s.phone||'', d:s.date||'', tm:s.time||'',
+    payload = {k:s.kind, n:s.name||'', p:s.phone||'', d:s.date||'', tm:s.time||'',
       c:Number(s.people)||0, h:s.how||'', a:s.address||'', b:s.basis||'', m:s.memo||'',
       total: total, up: hasUnpriced?1:0,
       i: items.map(i=>[i.name, i.size||'', i.qty, (i.price===null||i.price===undefined)?null:i.price])};
-    const enc = btoa(unescape(encodeURIComponent(JSON.stringify(payload))))
-      .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-    sendText = t + '\n\n[사장님 장부 등록] 아래 링크를 누르면 장부에 자동 등록됩니다.\n'
-      + 'https://bosslmj66-lab.github.io/woori-susan-admin/#o=' + enc;
+    if(!ORDER_API){
+      /* 자동 장부 연동이 아직 켜지지 않았을 때만 문자 속 등록 링크를 붙입니다 */
+      const enc = btoa(unescape(encodeURIComponent(JSON.stringify(payload))))
+        .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+      sendText = t + '\n\n[사장님 장부 등록] 아래 링크를 누르면 장부에 자동 등록됩니다.\n'
+        + 'https://bosslmj66-lab.github.io/woori-susan-admin/#o=' + enc;
+    }
   }
-  return {text: t, sendText: sendText, missing: missing, total: total, hasUnpriced: hasUnpriced};
+  return {text: t, sendText: sendText, missing: missing, total: total, hasUnpriced: hasUnpriced, payload: payload};
 }
 
 function build(){
@@ -952,6 +978,7 @@ $('time').addEventListener('input', () => { clearTimePicks(); build(); });
 [$('smsBtn'), $('smsLink')].forEach(a => a.addEventListener('click', e => {
   const r = build();
   if(r.missing.length){ e.preventDefault(); focusFirstMissing(r.missing); return; }
+  sendOrderToSheet(r);
   /* 문자 앱으로 넘긴 뒤 입력 정보를 비워 다음 고객에게 남지 않게 합니다 */
   setTimeout(clearOrderState, 800);
 }));
@@ -1023,6 +1050,7 @@ function selectResultFallback(text){
 function copyText(){
   const r = build();
   if(r.missing.length){ focusFirstMissing(r.missing); return; }
+  sendOrderToSheet(r);
   const text = r.sendText || r.text;
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(text)
