@@ -41,7 +41,7 @@
     {"@type": "Question", "name": "오늘 어떤 생선이 있나요?",
      "acceptedAnswer": {"@type": "Answer", "text": "전화(031-768-5954)로 확인해 주세요. 오늘의 생선과 인원에 맞는 구성을 안내드립니다."}},
     {"@type": "Question", "name": "메뉴 가격은 어떻게 되나요?",
-     "acceptedAnswer": {"@type": "Answer", "text": "이 페이지의 메뉴·사이즈별 가격표에서 확인하실 수 있습니다. 시세 품목은 전화(031-768-5954)로 안내드립니다."}},
+     "acceptedAnswer": {"@type": "Answer", "text": "아래 메뉴 선택에서 사진과 함께 확인하실 수 있습니다. 시세 품목은 전화(031-768-5954)로 안내드립니다."}},
     {"@type": "Question", "name": "문자 주문은 어디로 보내나요?",
      "acceptedAnswer": {"@type": "Answer", "text": "문자 주문 수신번호는 010-5416-5502입니다. 이 페이지에서 주문 내용을 만들어 바로 보낼 수 있습니다."}},
     {"@type": "Question", "name": "배달도 되나요?",
@@ -183,8 +183,6 @@ footer a{color:#bae6fd;text-decoration:none;font-weight:800}
 .lb-next{right:10px}
 .lb-cap{padding:14px 16px;font-size:15px;font-weight:800;color:var(--navy2);display:flex;justify-content:space-between;align-items:center;gap:10px}
 .lb-count{font-size:12.5px;color:var(--muted);font-weight:700;white-space:nowrap}
-/* ── 가격표 ── */
-.price-group{margin-bottom:16px}
 .price-group h3{font-size:15.5px;font-weight:800;color:var(--navy);margin:0 0 8px;padding-left:2px}
 .ptable{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .ptable thead th{background:#eef7fc;color:var(--navy2);font-size:12.5px;font-weight:800;padding:10px 4px;border-bottom:1px solid #c9dce9;text-align:center;line-height:1.3;word-break:keep-all}
@@ -294,7 +292,7 @@ footer a{color:#bae6fd;text-decoration:none;font-weight:800}
     <div class="card today">
       <p class="date" id="todayDate"></p>
       <p class="big" id="todayNotice"></p>
-      <p class="note">메뉴와 가격은 아래 가격표에서 확인하실 수 있습니다. (<a href="#menu-price">가격표 보기</a>) 오늘의 생선과 추천 구성은 전화로 확인해 주세요.</p>
+      <p class="note">메뉴와 가격은 아래 메뉴 선택에서 사진과 함께 확인하실 수 있습니다. (<a href="#order">메뉴 선택 보기</a>) 오늘의 생선과 추천 구성은 전화로 확인해 주세요.</p>
     </div>
   </section>
 
@@ -314,13 +312,6 @@ footer a{color:#bae6fd;text-decoration:none;font-weight:800}
     <div class="gallery-grid" id="galleryGrid"></div>
   </section>
 
-  <!-- 가격표: 아래 PRODUCTS 배열에서 자동 생성됩니다 (가격을 고칠 때는 PRODUCTS만 수정) -->
-  <section id="menu-price">
-    <div class="eyebrow">PRICE</div>
-    <h2>메뉴 · 사이즈별 가격표</h2>
-    <div id="priceGroups"></div>
-    <p class="price-note">※ 시세 품목은 전화(<a href="tel:031-768-5954">031-768-5954</a>)로 안내드립니다. 가격표의 선택 버튼을 누르면 주문 내용에 메뉴·사이즈·가격이 함께 담깁니다.</p>
-  </section>
 
   <section id="order">
     <div class="eyebrow">ORDER</div>
@@ -413,7 +404,7 @@ footer a{color:#bae6fd;text-decoration:none;font-weight:800}
     <div class="eyebrow">FAQ</div>
     <h2>자주 묻는 질문</h2>
     <details><summary>오늘 어떤 생선이 있나요?</summary><p>전화(031-768-5954)로 확인해 주세요. 오늘의 생선과 인원에 맞는 구성을 안내드립니다.</p></details>
-    <details><summary>메뉴 가격은 어떻게 되나요?</summary><p>위 메뉴·사이즈별 가격표에서 확인하실 수 있습니다. 시세 품목은 전화(031-768-5954)로 안내드립니다.</p></details>
+    <details><summary>메뉴 가격은 어떻게 되나요?</summary><p>위 메뉴 선택에서 사진과 함께 확인하실 수 있습니다. 시세 품목은 전화(031-768-5954)로 안내드립니다.</p></details>
     <details><summary>문자 주문은 어디로 보내나요?</summary><p>문자 주문 수신번호는 010-5416-5502입니다. 위에서 주문 내용을 만들어 바로 보낼 수 있습니다.</p></details>
     <details><summary>포장 주문은 어떻게 하나요?</summary><p>위에서 메뉴를 골라 문자 내용을 만들거나, 미리 전화로 인원과 수령 시간을 알려주세요. 기다리는 시간을 줄일 수 있습니다.</p></details>
     <details><summary>배달도 되나요?</summary><p>네, 배달 주문을 받습니다. 위에서 배달을 골라 메뉴와 주소를 입력하시면 문자 내용이 만들어집니다. 배달 가능 지역과 배달비는 주소에 따라 달라 전화로 확인 후 확정됩니다.</p></details>
@@ -429,7 +420,7 @@ footer a{color:#bae6fd;text-decoration:none;font-weight:800}
     <h2>양벌동에서 지켜온 한 자리</h2>
     <div class="card">
       <p><b>우리수산</b>은 대표 <b>이영일</b> 님이 <b>2008년 8월 12일</b> 경기도 광주시 양촌길 118(양벌동)에 문을 연 횟집입니다.</p>
-      <p>메뉴와 가격은 위 가격표에서 확인하실 수 있고, 오늘의 생선과 인원에 맞는 구성은 전화로 안내드립니다.</p>
+      <p>메뉴와 가격은 위 메뉴 선택에서 사진과 함께 확인하실 수 있고, 오늘의 생선과 인원에 맞는 구성은 전화로 안내드립니다.</p>
       <p>전화주문, 홀 식사, 포장·배달까지 편하게 이용해 주세요. 가족 외식·단체 모임은 홀 예약으로 상담해 드립니다.</p>
       <div class="highlights">
         <div class="hl"><strong>2008년 개업</strong><span>대표 이영일</span></div>
@@ -495,7 +486,7 @@ footer a{color:#bae6fd;text-decoration:none;font-weight:800}
       예) const TODAY_NOTICE = "오늘은 대방어와 광어가 들어왔습니다.";
    2) 문자 주문 수신번호: SMS_PHONE 한 줄만 수정하세요.
    3) 메뉴·사이즈·가격: 아래 PRODUCTS 배열 한 곳에서만 관리합니다.
-      가격표, 주문 메뉴, 구조화 데이터가 모두 이 배열을 사용합니다.
+      주문 메뉴와 구조화 데이터가 모두 이 배열을 사용합니다.
       price가 null이면 '가격 전화 확인'(시세)으로 표시됩니다.
    ============================================================ */
 const TODAY_NOTICE = "오늘 들어온 생선과 추천 구성은 전화로 확인해 주세요.";
@@ -550,63 +541,6 @@ function setLineQty(name, size, price, qty){
 function getLineQty(name, size){
   const it = lineItems.get(lineKey(name, size));
   return it ? it.qty : 0;
-}
-
-/* ── 가격표 생성 (PRODUCTS에서) ── */
-function renderPriceTable(){
-  const host = $('priceGroups');
-  host.innerHTML = '';
-  const groups = [];
-  PRODUCTS.forEach(p => { if(p.inPrice !== false && p.group && !groups.includes(p.group)) groups.push(p.group); });
-  groups.forEach(g => {
-    const wrap = document.createElement('div');
-    wrap.className = 'price-group';
-    const h = document.createElement('h3');
-    h.textContent = g;
-    wrap.appendChild(h);
-    const table = document.createElement('table');
-    table.className = 'ptable one-col';
-    table.innerHTML = '<thead><tr><th>종류</th><th>사이즈 · 가격</th></tr></thead>';
-    const tbody = document.createElement('tbody');
-    PRODUCTS.filter(p => p.group === g && p.inPrice !== false).forEach(p => {
-      const tr = document.createElement('tr');
-      const tdName = document.createElement('td');
-      tdName.className = 'mname';
-      tdName.textContent = p.name;
-      const tdOpt = document.createElement('td');
-      p.sizes.forEach(sz => {
-        const row = document.createElement('div');
-        row.className = 'popt';
-        const lab = document.createElement('span');
-        lab.className = 'popt-label';
-        if(sz.label){
-          const chip = document.createElement('span');
-          chip.className = 'popt-size';
-          chip.textContent = sz.label;
-          lab.appendChild(chip);
-        }
-        const val = document.createElement('span');
-        val.className = 'pval';
-        val.textContent = priceText(sz.price);
-        lab.appendChild(val);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'psel';
-        btn.textContent = '선택';
-        btn.setAttribute('aria-label', p.name + (sz.label ? ' ' + sz.label : '') + ' 선택');
-        btn.addEventListener('click', () => pickFromPrice(p.name, sz.label));
-        row.appendChild(lab);
-        row.appendChild(btn);
-        tdOpt.appendChild(row);
-      });
-      tr.appendChild(tdName);
-      tr.appendChild(tdOpt);
-      tbody.appendChild(tr);
-    });
-    table.appendChild(tbody);
-    wrap.appendChild(table);
-    host.appendChild(wrap);
-  });
 }
 
 /* ── 구조화 데이터의 메뉴도 PRODUCTS에서 생성 ── */
@@ -1034,18 +968,6 @@ function copyText(){
   }
 }
 
-/* 가격표 선택 → 주문 줄 추가 (같은 메뉴·사이즈면 수량 +1) */
-function pickFromPrice(productName, sizeLabel){
-  const p = PRODUCTS.find(x => x.name === productName);
-  if(!p) return;
-  const sz = p.sizes.find(x => x.label === sizeLabel) || p.sizes[0];
-  productCat = p.cat;
-  applyProductFilter();
-  setLineQty(p.name, sz.label, sz.price, getLineQty(p.name, sz.label) + 1);
-  $('order').scrollIntoView({behavior:'smooth', block:'start'});
-  showToast([p.name, sz.label, priceText(sz.price)].filter(Boolean).join(' · ') + ' 담겼습니다');
-}
-
 /* ── 갤러리 & 라이트박스 ── */
 let galleryCat = '회', lbIndex = 0, lastTriggerEl = null;
 function filteredGallery(){
@@ -1184,7 +1106,6 @@ document.addEventListener('keydown', e => {
   $('openChip').classList.toggle('closed', !open);
   $('openText').textContent = (open ? '지금 영업 중' : '영업시간 외') + ' · 11:00 ~ 22:30';
 })();
-renderPriceTable();
 $('menuPhotoClose').addEventListener('click', () => { $('menuPhoto').hidden = true; });
 renderProducts();
 applyProductFilter();
