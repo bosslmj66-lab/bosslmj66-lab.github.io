@@ -338,8 +338,11 @@ footer a{color:#bae6fd;text-decoration:none;font-weight:800}
     <div class="product-tabs" id="productTabs" role="group" aria-label="메뉴 카테고리">
       <button type="button" class="ptab" data-cat="전체" aria-pressed="false">전체</button>
       <button type="button" class="ptab on" data-cat="회" aria-pressed="true">회</button>
+      <button type="button" class="ptab" data-cat="석화" aria-pressed="false">석화</button>
+      <button type="button" class="ptab" data-cat="연포탕" aria-pressed="false">연포탕</button>
       <button type="button" class="ptab" data-cat="해산물" aria-pressed="false">해산물</button>
-      <button type="button" class="ptab" data-cat="식사·탕" aria-pressed="false">식사·물회·탕</button>
+      <button type="button" class="ptab" data-cat="물회" aria-pressed="false">물회</button>
+      <button type="button" class="ptab" data-cat="식사·탕" aria-pressed="false">식사·탕</button>
     </div>
     <div class="menu-photo" id="menuPhoto" hidden>
       <img id="menuPhotoImg" src="" alt="">
@@ -659,6 +662,12 @@ function showMenuPhoto(productName){
   $('menuPhotoTitle').textContent = gal.title + ' 사진';
   box.hidden = false;
 }
+function productCats(p){
+  if(p.name.includes('석화')) return ['석화','해산물'];
+  if(p.name.includes('연포탕')) return ['연포탕','해산물','식사·탕'];
+  if(p.name === '물회') return ['물회','식사·탕'];
+  return [p.cat];
+}
 function renderProducts(){
   const host = $('products');
   host.innerHTML = '';
@@ -667,6 +676,7 @@ function renderProducts(){
     card.className = 'product';
     card.dataset.p = p.name;
     card.dataset.cat = p.cat;
+    card.dataset.cats = productCats(p).join('|');
     const nameEl = document.createElement('span');
     nameEl.className = 'pname';
     nameEl.textContent = p.name;
@@ -740,7 +750,7 @@ function applyProductFilter(){
     btn.setAttribute('aria-pressed', String(active));
   });
   document.querySelectorAll('#products .product').forEach(card => {
-    card.style.display = (productCat === '전체' || card.dataset.cat === productCat) ? '' : 'none';
+    card.style.display = (productCat === '전체' || (card.dataset.cats || card.dataset.cat).split('|').includes(productCat)) ? '' : 'none';
   });
 }
 document.querySelectorAll('#productTabs .ptab').forEach(btn => {
@@ -1063,7 +1073,7 @@ function renderGallery(){
     grid.appendChild(wrap);
     return;
   }
-  if(hint) hint.textContent = galleryCat + ' 사진 ' + list.length + '장만 보고 있습니다. 다른 메뉴는 위 탭을 눌러 보세요.';
+  if(hint) hint.textContent = galleryCat + ' 사진 ' + list.length + '장만 보고 있습니다. 아래 메뉴 선택에도 ' + galleryCat + ' 메뉴만 보입니다.';
   if(!list.length){
     const empty = document.createElement('p');
     empty.className = 'gallery-empty';
@@ -1129,6 +1139,10 @@ document.querySelectorAll('#galleryTabs .gtab').forEach(tab => {
       t.setAttribute('aria-pressed', String(active));
     });
     renderGallery();
+    if(galleryCat !== '업장소개영상'){
+      productCat = galleryCat;
+      applyProductFilter();
+    }
   });
 });
 $('lbClose').addEventListener('click', closeLightbox);
