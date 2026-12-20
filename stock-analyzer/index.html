@@ -229,6 +229,15 @@
             </div>
           </div>
 
+          <div id="fundamentalsCard" class="card p-5 space-y-3 hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-slate-900">📊 공식 재무·공시 자동 점검</h2>
+              <span id="fundSourceBadge" class="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold whitespace-nowrap">네이버 금융</span>
+            </div>
+            <div id="fundDartBadge" class="text-[11px] leading-relaxed rounded-lg px-2.5 py-1.5 bg-slate-50 border border-slate-200 text-slate-600 break-words"></div>
+            <div id="fundamentalsBody" class="space-y-3 text-xs min-w-0"></div>
+          </div>
+
           <div class="card p-5 space-y-4">
             <h2 class="text-base font-bold text-slate-900">펀더멘털 & 심리 점검</h2>
             <p class="text-xs text-slate-500 -mt-2">
@@ -2221,9 +2230,327 @@
       $("scoreCalm").value = 4;
       $("flagChasing").checked = false;
       $("flagNoStop").checked = false;
+      clearFundamentalsCard();
       saveState();
       updateAnalyzer();
       showToast("종목 입력값을 기본 예시값으로 복원했습니다.");
+    }
+
+    function escFund(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function clampScore(v) {
+      const n = Math.round(Number(v));
+      if (!Number.isFinite(n)) return 3;
+      return Math.max(1, Math.min(5, n));
+    }
+
+    function formatFundAmt(v, unit) {
+      if (v === null || v === undefined || v === "" || v === "—" || v === "-") return "—";
+      const n = Number(v);
+      if (!Number.isFinite(n)) return "—";
+      if (unit === "백만 USD") return `${n.toLocaleString("en-US")} 백만 USD`;
+      return `${n.toLocaleString("ko-KR")}억원`;
+    }
+
+    function formatFundMetric(v, suffix) {
+      if (v === null || v === undefined || v === "" || v === "—" || v === "-") return "—";
+      const n = Number(v);
+      if (!Number.isFinite(n)) return "—";
+      return `${n.toFixed(2)}${suffix}`;
+    }
+
+    function clearFundamentalsCard() {
+      const card = $("fundamentalsCard");
+      const body = $("fundamentalsBody");
+      const dartBadge = $("fundDartBadge");
+      const autoNote = $("fundAutoNote");
+      if (card) card.classList.add("hidden");
+      if (body) body.innerHTML = "";
+      if (dartBadge) dartBadge.textContent = "";
+      if (autoNote) autoNote.remove();
+    }
+
+    function getDiscTitlesUnion(data) {
+      const dartList = Array.isArray(data && data.dartDisclosures) ? data.dartDisclosures : [];
+      const naverList = Array.isArray(data && data.disclosures) ? data.disclosures : [];
+      const seen = new Set();
+      const titles = [];
+      dartList.concat(naverList).forEach((item) => {
+        const t = String((item && item.title) || "").trim();
+        if (t && !seen.has(t)) {
+          seen.add(t);
+          titles.push(t);
+        }
+      });
+      return titles;
+    }
+
+    function buildFundamentalSignals(data) {
+      const f = (data && data.fundamentals) || {};
+      const titles = getDiscTitlesUnion(data);
+      const warningText = String((data && data.warning) || "");
+      const signals = [];
+
+      const op = typeof f.operatingProfit === "number" ? f.operatingProfit : (f.operatingProfit !== null && f.operatingProfit !== undefined && f.operatingProfit !== "" ? Number(f.operatingProfit) : NaN);
+      const ni = typeof f.netIncome === "number" ? f.netIncome : (f.netIncome !== null && f.netIncome !== undefined && f.netIncome !== "" ? Number(f.netIncome) : NaN);
+      const debt = typeof f.debtRatio === "number" ? f.debtRatio : (f.debtRatio !== null && f.debtRatio !== undefined && f.debtRatio !== "" ? Number(f.debtRatio) : NaN);
+
+      if (Number.isFinite(op) && Number.isFinite(ni) && op > 0 && ni > 0) {
+        signals.push({ text: "흑자", cls: "bg-emerald-100 text-emerald-800 border-emerald-200" });
+      } else if ((Number.isFinite(op) && op < 0) || (Number.isFinite(ni) && ni < 0)) {
+        signals.push({ text: "적자", cls: "bg-rose-100 text-rose-800 border-rose-200" });
+      }
+
+      if (Number.isFinite(debt) && debt >= 200) {
+        signals.push({ text: `부채비율 과다(${debt.toFixed(2)}%)`, cls: "bg-rose-100 text-rose-800 border-rose-200" });
+      } else if (Number.isFinite(debt) && debt >= 150) {
+        signals.push({ text: "부채비율 주의", cls: "bg-amber-100 text-amber-800 border-amber-200" });
+      }
+
+      if (/투자경고/.test(warningText) || titles.some(t => /투자경고/.test(t))) {
+        signals.push({ text: "투자경고", cls: "bg-rose-100 text-rose-800 border-rose-200" });
+      }
+
+      if (titles.some(t => /매매거래정지/.test(t))) {
+        signals.push({ text: "매매거래정지", cls: "bg-rose-100 text-rose-800 border-rose-200" });
+      }
+
+      if (titles.some(t => /유상증자/.test(t) && !/종속회사/.test(t))) {
+        signals.push({ text: "유상증자 공시", cls: "bg-rose-100 text-rose-800 border-rose-200" });
+      }
+      if (titles.some(t => /유상증자/.test(t) && /종속회사/.test(t))) {
+        signals.push({ text: "유상증자(종속회사)", cls: "bg-slate-100 text-slate-700 border-slate-200" });
+      }
+      if (titles.some(t => /전환사채|신주인수권/.test(t))) {
+        signals.push({ text: "전환사채(CB)", cls: "bg-amber-100 text-amber-800 border-amber-200" });
+      }
+      if (titles.some(t => /공급계약|단일판매|수주/.test(t))) {
+        signals.push({ text: "공급계약·수주", cls: "bg-emerald-100 text-emerald-800 border-emerald-200" });
+      }
+
+      return signals;
+    }
+
+    function calcYoyHtml(history, key) {
+      if (!Array.isArray(history) || history.length < 2) return "";
+      const prev = Number(history[history.length - 2] && history[history.length - 2][key]);
+      const curr = Number(history[history.length - 1] && history[history.length - 1][key]);
+      if (!Number.isFinite(prev) || !Number.isFinite(curr) || prev === 0) return "";
+      const pct = ((curr - prev) / Math.abs(prev)) * 100;
+      const cls = pct > 0 ? "text-rose-600" : pct < 0 ? "text-blue-600" : "text-slate-500";
+      return `<div class="text-[10px] font-semibold ${cls} mt-0.5">전년 대비 ${pct > 0 ? "+" : ""}${pct.toFixed(1)}%</div>`;
+    }
+
+    function renderFundamentals(data) {
+      const card = $("fundamentalsCard");
+      const srcBadge = $("fundSourceBadge");
+      const dartBadge = $("fundDartBadge");
+      const body = $("fundamentalsBody");
+      if (!card || !srcBadge || !dartBadge || !body) return;
+
+      const f = data && data.fundamentals;
+      card.classList.remove("hidden");
+
+      if (!f || !f.ok) {
+        srcBadge.textContent = "네이버 금융";
+        dartBadge.textContent = "재무·공시 응답을 받지 못했습니다.";
+        body.innerHTML = `<div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-600">재무·공시 정보를 불러오지 못했습니다. 시세는 정상 반영되었습니다.</div>`;
+        return;
+      }
+
+      const sourceLabel = f.sourceLabel || "네이버 금융";
+      srcBadge.textContent = sourceLabel;
+
+      const dartStatus = String(data.dartStatus || "");
+      const dartDisclosures = Array.isArray(data.dartDisclosures) ? data.dartDisclosures : [];
+      const naverDisclosures = Array.isArray(data.disclosures) ? data.disclosures : [];
+      const dartMessage = String(data.dartMessage || "").trim();
+
+      let dartText = "네이버 금융 공시·재무 적용 중";
+      if (dartStatus === "key_not_set") {
+        dartText = "네이버 금융 공시·재무 적용 중 (OpenDART 키 등록 시 금감원 원문 자동 확장)";
+      } else if (dartStatus === "ok") {
+        dartText = `금감원 OpenDART 공식 공시 연동 중 · 최근 3개월 주요 공시 ${dartDisclosures.length}건`;
+      } else if (dartStatus === "error") {
+        dartText = "OpenDART 조회 오류 — 네이버 금융 공시로 대체" + (dartMessage ? ` · ${dartMessage}` : "");
+      } else if (dartStatus === "corp_not_found") {
+        dartText = "OpenDART 고유번호 조회 실패 — 네이버 금융 공시로 대체";
+      } else if (dartStatus === "not_applicable") {
+        dartText = "해외 종목 — 네이버 금융 해외 재무 적용 중 (국내 DART 공시 대상 아님)";
+      }
+      dartBadge.textContent = dartText;
+
+      const unit = f.unit || (f.currency === "USD" ? "백만 USD" : "억원");
+      const period = String(f.period || "").trim();
+      const history = Array.isArray(f.history) ? f.history : [];
+
+      const perfGrid = `
+        <div class="space-y-1.5 min-w-0">
+          <div class="text-[11px] font-bold text-slate-600">실적 요약${period ? ` (${escFund(period)} 기준)` : ""}</div>
+          <div class="grid grid-cols-3 gap-2 min-w-0">
+            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 min-w-0">
+              <div class="text-[10px] text-slate-500">매출액</div>
+              <div class="text-[11px] font-extrabold text-slate-900 break-words mt-0.5">${escFund(formatFundAmt(f.revenue, unit))}</div>
+              ${calcYoyHtml(history, "revenue")}
+            </div>
+            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 min-w-0">
+              <div class="text-[10px] text-slate-500">영업이익</div>
+              <div class="text-[11px] font-extrabold text-slate-900 break-words mt-0.5">${escFund(formatFundAmt(f.operatingProfit, unit))}</div>
+              ${calcYoyHtml(history, "operatingProfit")}
+            </div>
+            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 min-w-0">
+              <div class="text-[10px] text-slate-500">당기순이익</div>
+              <div class="text-[11px] font-extrabold text-slate-900 break-words mt-0.5">${escFund(formatFundAmt(f.netIncome, unit))}</div>
+              ${calcYoyHtml(history, "netIncome")}
+            </div>
+          </div>
+        </div>
+      `;
+
+      const metricsGrid = `
+        <div class="grid grid-cols-3 gap-2 min-w-0">
+          <div class="p-2 rounded-lg bg-white border border-slate-200 min-w-0">
+            <div class="text-[10px] text-slate-500">PER</div>
+            <div class="text-[11px] font-bold text-slate-900 break-words">${escFund(formatFundMetric(f.per, "배"))}</div>
+          </div>
+          <div class="p-2 rounded-lg bg-white border border-slate-200 min-w-0">
+            <div class="text-[10px] text-slate-500">PBR</div>
+            <div class="text-[11px] font-bold text-slate-900 break-words">${escFund(formatFundMetric(f.pbr, "배"))}</div>
+          </div>
+          <div class="p-2 rounded-lg bg-white border border-slate-200 min-w-0">
+            <div class="text-[10px] text-slate-500">부채비율</div>
+            <div class="text-[11px] font-bold text-slate-900 break-words">${escFund(formatFundMetric(f.debtRatio, "%"))}</div>
+          </div>
+          <div class="p-2 rounded-lg bg-white border border-slate-200 min-w-0">
+            <div class="text-[10px] text-slate-500">ROE</div>
+            <div class="text-[11px] font-bold text-slate-900 break-words">${escFund(formatFundMetric(f.roe, "%"))}</div>
+          </div>
+          <div class="p-2 rounded-lg bg-white border border-slate-200 min-w-0">
+            <div class="text-[10px] text-slate-500">영업이익률</div>
+            <div class="text-[11px] font-bold text-slate-900 break-words">${escFund(formatFundMetric(f.operatingMargin, "%"))}</div>
+          </div>
+          <div class="p-2 rounded-lg bg-white border border-slate-200 min-w-0">
+            <div class="text-[10px] text-slate-500">배당수익률</div>
+            <div class="text-[11px] font-bold text-slate-900 break-words">${escFund(formatFundMetric(f.dividendYield, "%"))}</div>
+          </div>
+        </div>
+      `;
+
+      const signals = buildFundamentalSignals(data);
+      const signalsHtml = signals.length
+        ? `<div id="fundSignals" class="flex flex-wrap gap-1.5 min-w-0">${signals.map(s => `<span class="inline-block px-2 py-0.5 rounded-full border text-[10px] font-bold break-words ${s.cls}">${escFund(s.text)}</span>`).join("")}</div>`
+        : "";
+
+      const useDart = dartStatus === "ok" && dartDisclosures.length > 0;
+      const discHeading = useDart ? "금감원 OpenDART 주요 공시" : "최근 공시 (네이버 금융)";
+      const discRows = (useDart ? dartDisclosures : naverDisclosures).slice(0, 5);
+      const discHtml = `
+        <div class="space-y-1.5 min-w-0">
+          <div class="text-[11px] font-bold text-slate-700">${discHeading}</div>
+          ${discRows.length
+            ? `<div class="space-y-1.5 min-w-0">${discRows.map(item => {
+                const dateStr = escFund(item && item.date ? item.date : "");
+                const titleStr = escFund(item && item.title ? item.title : "");
+                const urlStr = item && item.url ? String(item.url).trim() : "";
+                const titleEl = (useDart && urlStr && /^https?:\/\//i.test(urlStr))
+                  ? `<a href="${escFund(urlStr)}" target="_blank" rel="noopener" class="font-bold text-blue-700 hover:underline break-words" style="overflow-wrap:anywhere;">${titleStr}</a>`
+                  : `<span class="font-bold text-slate-800 break-words" style="overflow-wrap:anywhere;">${titleStr}</span>`;
+                return `<div class="p-2 rounded-lg bg-slate-50 border border-slate-100 text-[11px] leading-snug min-w-0">${dateStr ? `<span class="text-slate-400 mr-1.5">${dateStr}</span>` : ""}${titleEl}</div>`;
+              }).join("")}</div>`
+            : `<div class="text-[11px] text-slate-400 bg-slate-50 border border-dashed border-slate-200 rounded-lg p-2">최근 공시가 없습니다.</div>`
+          }
+        </div>
+      `;
+
+      const perAsOf = f.perAsOf ? String(f.perAsOf).trim() : "";
+      const footnote = `<div class="text-[10px] text-slate-400 leading-relaxed break-words">출처: ${escFund(sourceLabel)} · 기준 ${escFund(period || "최신")} 실적${perAsOf ? ` · PER/PBR 기준 ${escFund(perAsOf)}` : ""}</div>`;
+
+      body.innerHTML = perfGrid + metricsGrid + signalsHtml + discHtml + `<div id="fundAutoNote" class="text-[11px] font-semibold text-blue-800 bg-blue-50 border border-blue-100 rounded-lg px-2.5 py-1.5 break-words"></div>` + footnote;
+    }
+
+    function applyFundamentalSuggestion(data) {
+      const f = data && data.fundamentals;
+      if (!f || !f.ok) return null;
+
+      const op = Number(f.operatingProfit);
+      const ni = Number(f.netIncome);
+      const opMargin = Number(f.operatingMargin);
+      const history = Array.isArray(f.history) ? f.history : [];
+
+      // 실적 점수 E
+      let E = 3;
+      if (Number.isFinite(op) && Number.isFinite(ni) && op > 0 && ni > 0) E += 1;
+      else if ((Number.isFinite(op) && op < 0) || (Number.isFinite(ni) && ni < 0)) E -= 1;
+
+      if (Number.isFinite(opMargin) && opMargin >= 10) E += 1;
+      else if (Number.isFinite(opMargin) && opMargin < 0) E -= 2;
+
+      if (history.length >= 2) {
+        const prevOp = Number(history[history.length - 2] && history[history.length - 2].operatingProfit);
+        const currOp = Number(history[history.length - 1] && history[history.length - 1].operatingProfit);
+        if (Number.isFinite(prevOp) && Number.isFinite(currOp)) {
+          if (currOp > prevOp) E += 1;
+          else if (currOp < prevOp) E -= 1;
+        }
+      }
+      E = clampScore(E);
+
+      // 밸류 점수 V
+      const per = f.per === null || f.per === undefined || f.per === "" ? NaN : Number(f.per);
+      let V = 2;
+      if (!Number.isFinite(per) || per <= 0) V = 2;
+      else if (per < 10) V = 5;
+      else if (per < 15) V = 4;
+      else if (per < 25) V = 3;
+      else if (per < 40) V = 2;
+      else V = 1;
+
+      const pbr = f.pbr === null || f.pbr === undefined || f.pbr === "" ? NaN : Number(f.pbr);
+      if (Number.isFinite(pbr)) {
+        if (pbr < 1) V += 1;
+        else if (pbr > 5) V -= 1;
+      }
+      V = clampScore(V);
+
+      // 근거 점수 T
+      const discTitles = getDiscTitlesUnion(data);
+      const riskRegex = /유상증자|전환사채|신주인수권|감자|투자경고|매매거래정지|횡령|배임|불성실공시|상장폐지|최대주주.*변경|소송/;
+      const posRegex = /공급계약|단일판매|수주|흑자전환|영업이익.*개선|자기주식.*소각/;
+      let riskCount = 0;
+      discTitles.forEach((t) => {
+        if (riskRegex.test(t)) {
+          if (/종속회사/.test(t) && /유상증자/.test(t)) return;
+          riskCount += 1;
+        }
+      });
+      let T = 3 - Math.min(2, riskCount);
+      const debtRatio = f.debtRatio === null || f.debtRatio === undefined || f.debtRatio === "" ? NaN : Number(f.debtRatio);
+      if (Number.isFinite(debtRatio) && debtRatio >= 200) T -= 1;
+      if (discTitles.some(t => posRegex.test(t))) T += 1;
+      T = clampScore(T);
+
+      // 평온 점수 C
+      const warningText = String((data && data.warning) || "");
+      const hasCalmRisk = /투자경고|관리종목|거래정지/.test(warningText) || discTitles.some(t => /투자경고|관리종목|거래정지/.test(t));
+      const C = hasCalmRisk ? 2 : 4;
+
+      $("scoreEarnings").value = E;
+      $("scoreValuation").value = V;
+      $("scoreThesis").value = T;
+      $("scoreCalm").value = C;
+
+      const noteText = `자동 반영: 실적 ${E}/5 · 밸류 ${V}/5 · 근거 ${T}/5 · 평온 ${C}/5 (직접 조정 가능)`;
+      const noteEl = $("fundAutoNote");
+      if (noteEl) noteEl.textContent = noteText;
+
+      return noteText;
     }
 
     function updateMcpConfig() {
@@ -2909,6 +3236,7 @@
 
     async function loadAlertToInputs(item) {
       if (!item) return;
+      clearFundamentalsCard();
       const currency = item.currency === "USD" ? "USD" : "KRW";
       $("stockName").value = `${item.name} (${item.code})`;
       $("currencyMode").value = currency;
@@ -3090,6 +3418,8 @@
           ].filter(Boolean);
 
           setQuoteStatus(parts.join(" · "), data.warning ? "warn" : "info");
+          renderFundamentals(data);
+          applyFundamentalSuggestion(data);
           updateAnalyzer();
           updateRedTeamPrompt();
           saveState();
@@ -3132,6 +3462,7 @@
       // 급등주 목록 불러오기 & 종목 [원칙 판독] 연동
       function applyMoverToAnalyzer(m) {
         if (!m) return;
+        clearFundamentalsCard();
         const price = Number(m.price) || 0;
         const pct = Number(m.changePct) || 0;
         const displayName = m.code ? `${m.name} (${m.code})` : m.name;
