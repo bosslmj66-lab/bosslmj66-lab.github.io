@@ -127,18 +127,24 @@
 
     <!-- TAB 1: ANALYZER -->
     <section id="tab-analyzer" class="tab-panel space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">
+        <span class="text-xs font-semibold text-amber-900">오늘 코스피·코스닥 급등 종목을 바로 판독해 보세요.</span>
+        <button type="button" id="goToMoversBtn" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">
+          🔥 급등주 발굴
+        </button>
+      </div>
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Left Inputs -->
         <div class="lg:col-span-5 space-y-5">
           <div class="card p-5 space-y-4">
-            <div class="flex items-center justify-between">
-              <h2 class="text-base font-bold text-slate-900">종목 및 포지션 입력</h2>
-              <div class="flex items-center gap-2">
-                <label class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-[11px] font-semibold cursor-pointer transition">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <h2 class="text-base font-bold text-slate-900 whitespace-nowrap">종목 및 포지션 입력</h2>
+              <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                <label class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0 transition">
                   공식 JSON 불러오기
                   <input id="snapshotJsonInput" type="file" accept=".json,application/json" class="hidden" />
                 </label>
-                <button type="button" id="resetAnalyzerBtn" class="text-xs font-medium text-slate-500 hover:text-slate-800 underline">
+                <button type="button" id="resetAnalyzerBtn" class="text-xs font-medium text-slate-500 hover:text-slate-800 underline whitespace-nowrap shrink-0">
                   기본값 복원
                 </button>
               </div>
@@ -151,7 +157,13 @@
             <div class="grid grid-cols-2 gap-3">
               <div class="col-span-2">
                 <label class="block text-xs font-semibold text-slate-600 mb-1" for="stockName">종목명 / 티커 (예시)</label>
-                <input id="stockName" type="text" class="input-base" value="예시 종목 A" placeholder="예: 삼성전자, NVDA" />
+                <div class="flex items-center gap-2">
+                  <input id="stockName" type="text" class="input-base flex-1 min-w-0" value="예시 종목 A" placeholder="예: 삼성전자, 드림시큐리티, NVDA" />
+                  <button type="button" id="fetchQuoteBtn" class="px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold whitespace-nowrap shrink-0 transition">
+                    🔍 시세 불러와서 분석
+                  </button>
+                </div>
+                <div id="quoteStatusBox" class="hidden mt-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed"></div>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1" for="currencyMode">통화 선택</label>
@@ -891,6 +903,25 @@
 
     <!-- TAB 5: AGGRESSIVE ALPHA (REGIME + PYRAMIDING + OPPORTUNITY COST) -->
     <section id="tab-alpha" class="tab-panel hidden space-y-6">
+      <!-- Hot Movers Card -->
+      <div id="moversCard" class="card p-5 sm:p-6 space-y-4 border-l-4 border-l-amber-500">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="min-w-0">
+            <h2 class="text-lg font-bold text-slate-900">🔥 급등주 발굴</h2>
+            <p class="text-xs text-slate-500 mt-0.5">코스피·코스닥 상승률 상위 종목(최근 장 마감 기준)</p>
+          </div>
+          <button type="button" id="loadMoversBtn" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold whitespace-nowrap shrink-0 transition self-start sm:self-auto">
+            🔥 오늘 급등주 불러오기
+          </button>
+        </div>
+        <div id="moversStatus" class="hidden p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600"></div>
+        <div id="moversList" class="space-y-2">
+          <p class="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            위 버튼을 누르면 코스피·코스닥 상승률 상위 20종목을 불러옵니다.
+          </p>
+        </div>
+      </div>
+
       <!-- Regime Switch -->
       <div class="card p-6 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1154,6 +1185,7 @@
 
   <script>
     const STORAGE_KEY = "ai_stock_principle_workbench_v1";
+    const QUOTE_PROXY_URL = "https://script.google.com/macros/s/AKfycbwAZjNrGy9eXpMUyEj2HDpa4pAynKlzab_Bb9_YJ0sr4D0OE4XW-Y8bEQn3wRLMZuK-/exec";
 
     const WEAKNESS_LABEL = {
       chasing: "추격매수 방지",
@@ -2741,6 +2773,229 @@
       });
 
       $("resetAnalyzerBtn").addEventListener("click", resetAnalyzer);
+
+      // 시세 상태박스 표시 헬퍼
+      function setQuoteStatus(html, tone) {
+        const box = $("quoteStatusBox");
+        if (!box) return;
+        box.classList.remove("hidden", "bg-slate-50", "border-slate-200", "text-slate-700", "bg-blue-50", "border-blue-200", "text-blue-900", "bg-rose-50", "border-rose-200", "text-rose-800", "bg-amber-50", "border-amber-200", "text-amber-900");
+        if (tone === "error") box.classList.add("bg-rose-50", "border-rose-200", "text-rose-800");
+        else if (tone === "warn") box.classList.add("bg-amber-50", "border-amber-200", "text-amber-900");
+        else if (tone === "info") box.classList.add("bg-blue-50", "border-blue-200", "text-blue-900");
+        else box.classList.add("bg-slate-50", "border-slate-200", "text-slate-700");
+        box.innerHTML = html;
+      }
+
+      // 단일 종목 시세 자동 조회 & 분석
+      async function fetchQuoteAndAnalyze() {
+        const q = ($("stockName").value || "").trim();
+        if (!q) {
+          showToast("종목명 또는 티커를 입력해 주세요.");
+          $("stockName").focus();
+          return;
+        }
+        const btn = $("fetchQuoteBtn");
+        const prevText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "조회 중…";
+        setQuoteStatus(`<strong>${q}</strong> 시세를 조회하고 있습니다…`, "info");
+
+        try {
+          const res = await fetch(`${QUOTE_PROXY_URL}?q=${encodeURIComponent(q)}`);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          if (!data || !data.ok) {
+            const msg = (data && data.error) ? data.error : `종목을 찾을 수 없습니다: ${q}`;
+            setQuoteStatus(msg, "error");
+            showToast(msg);
+            return;
+          }
+
+          const currency = data.currency === "USD" ? "USD" : "KRW";
+          const price = Number(data.price) || 0;
+          const change = Number(data.change) || 0;
+          const changePct = Number(data.changePct) || 0;
+          const displayName = data.code ? `${data.name} (${data.code})` : data.name;
+
+          const prevEntry = Number($("entryPrice").value) || 0;
+          const prevTarget = Number($("targetPrice").value) || 0;
+          const prevStop = Number($("stopPrice").value) || 0;
+          const isNew = $("positionType").value === "new";
+          const isDefaultPreset = prevEntry === 70000 && prevTarget === 88000 && prevStop === 64000;
+          const isFarOff = price > 0 && (
+            prevEntry <= 0 || prevTarget <= 0 || prevStop <= 0 ||
+            prevEntry >= price * 2 || prevEntry <= price * 0.5 ||
+            prevTarget >= price * 2 || prevTarget <= price * 0.5 ||
+            prevStop >= price * 2 || prevStop <= price * 0.5
+          );
+
+          $("stockName").value = displayName;
+          $("currencyMode").value = currency;
+          $("currentPrice").value = price;
+
+          let autoSetMsg = false;
+          if (isNew || isDefaultPreset || isFarOff) {
+            $("entryPrice").value = price;
+            $("targetPrice").value = roundToTick(price * 1.15, currency);
+            $("stopPrice").value = roundToTick(price * 0.93, currency);
+            autoSetMsg = true;
+          }
+
+          const changeSign = change > 0 ? "▲" : change < 0 ? "▼" : "";
+          const changeColor = change > 0 ? "text-rose-600" : change < 0 ? "text-blue-600" : "text-slate-600";
+          const pctStr = `${changePct > 0 ? "+" : ""}${changePct.toFixed(2)}%`;
+          const priceStr = fmtMoney(price, currency);
+          const absChangeStr = currency === "USD"
+            ? `$${Math.abs(change).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+            : Math.round(Math.abs(change)).toLocaleString("ko-KR");
+          const parts = [
+            `<strong class="text-slate-900">${displayName}</strong>`,
+            data.market || "",
+            `${priceStr} (<span class="font-bold ${changeColor}">${changeSign}${absChangeStr}, ${pctStr}</span>)`,
+            data.marketStatus === "CLOSE" ? "장 마감 종가" : (data.marketStatus || ""),
+            data.warning ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">${data.warning}</span>` : ""
+          ].filter(Boolean);
+
+          setQuoteStatus(parts.join(" · "), data.warning ? "warn" : "info");
+          updateAnalyzer();
+          updateRedTeamPrompt();
+          saveState();
+
+          if (autoSetMsg) {
+            showToast("초기 목표가(+15%)·손절가(-7%)를 현재가 기준으로 자동 설정했습니다. 직접 수정할 수 있습니다.");
+          } else {
+            showToast(`${displayName} 시세를 반영했습니다.`);
+          }
+
+          if (window.innerWidth < 1024 && $("verdictCard")) {
+            $("verdictCard").scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        } catch (err) {
+          const netMsg = "시세를 불러오지 못했습니다. 인터넷 연결을 확인하거나 현재가·목표가·손절가를 직접 입력해 주세요.";
+          setQuoteStatus(netMsg, "error");
+          showToast(netMsg);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = prevText;
+        }
+      }
+
+      $("fetchQuoteBtn").addEventListener("click", fetchQuoteAndAnalyze);
+      $("stockName").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          fetchQuoteAndAnalyze();
+        }
+      });
+
+      // 급등주 발굴 바로가기 버튼 (1번 탭 상단 -> 5번 탭 moversCard)
+      $("goToMoversBtn").addEventListener("click", () => {
+        document.querySelector('[data-tab="alpha"]').click();
+        setTimeout(() => {
+          if ($("moversCard")) $("moversCard").scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 60);
+      });
+
+      // 급등주 목록 불러오기 & 종목 [원칙 판독] 연동
+      $("loadMoversBtn").addEventListener("click", async () => {
+        const btn = $("loadMoversBtn");
+        const status = $("moversStatus");
+        const list = $("moversList");
+        const prevText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "불러오는 중…";
+        status.classList.remove("hidden", "text-rose-700", "bg-rose-50", "border-rose-200");
+        status.classList.add("bg-slate-50", "border-slate-200", "text-slate-600");
+        status.textContent = "코스피·코스닥 상승률 상위 종목을 조회 중입니다…";
+
+        try {
+          const res = await fetch(`${QUOTE_PROXY_URL}?mode=movers`);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          if (!data || !data.ok || !Array.isArray(data.items) || !data.items.length) {
+            throw new Error((data && data.error) || "급등주 데이터를 받지 못했습니다.");
+          }
+
+          const items = data.items.slice(0, 20);
+          status.textContent = `상승률 상위 ${items.length}종목 로드 완료 (최근 장 마감 기준)`;
+          list.innerHTML = items.map((m, idx) => {
+            const pct = Number(m.changePct) || 0;
+            const price = Number(m.price) || 0;
+            const isUp = pct > 0;
+            const isDown = pct < 0;
+            const pctColor = isUp ? "text-rose-600" : isDown ? "text-blue-600" : "text-slate-600";
+            const marketCls = m.market === "KOSPI"
+              ? "bg-blue-100 text-blue-800"
+              : "bg-emerald-100 text-emerald-800";
+            return `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div class="min-w-0 flex-1 space-y-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${marketCls}">${m.market || "KRX"}</span>
+                    <span class="text-sm font-bold text-slate-900 truncate">${m.name || "-"}</span>
+                    <span class="text-[11px] text-slate-400 shrink-0">${m.code || ""}</span>
+                  </div>
+                  <div class="flex items-center gap-3 text-xs flex-wrap">
+                    <span class="font-semibold text-slate-800">${Math.round(price).toLocaleString("ko-KR")}원</span>
+                    <span class="font-bold ${pctColor}">${pct > 0 ? "+" : ""}${pct.toFixed(2)}%</span>
+                    <span class="text-slate-500">거래대금 ${m.tradingValueText || "-"}</span>
+                  </div>
+                </div>
+                <button type="button" class="mover-analyze-btn px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 self-end sm:self-auto transition" data-idx="${idx}">
+                  원칙 판독
+                </button>
+              </div>
+            `;
+          }).join("");
+
+          list.querySelectorAll(".mover-analyze-btn").forEach(ab => {
+            ab.addEventListener("click", () => {
+              const m = items[Number(ab.dataset.idx)];
+              if (!m) return;
+              const price = Number(m.price) || 0;
+              const pct = Number(m.changePct) || 0;
+              const displayName = m.code ? `${m.name} (${m.code})` : m.name;
+
+              document.querySelector('[data-tab="analyzer"]').click();
+              $("stockName").value = displayName;
+              $("currencyMode").value = "KRW";
+              $("positionType").value = "new";
+              $("currentPrice").value = price;
+              $("entryPrice").value = price;
+              $("targetPrice").value = roundToTick(price * 1.15, "KRW");
+              $("stopPrice").value = roundToTick(price * 0.93, "KRW");
+
+              if (pct >= 15) {
+                $("flagChasing").checked = true;
+                const warnMsg = `오늘 +${pct.toFixed(2)}% 급등 종목입니다. 추격매수 위험을 먼저 점검하세요.`;
+                setQuoteStatus(`<strong>${displayName}</strong> · ${m.market || ""} · ${Math.round(price).toLocaleString("ko-KR")}원 (<span class="text-rose-600 font-bold">+${pct.toFixed(2)}%</span>) — ${warnMsg}`, "warn");
+                showToast(warnMsg);
+              } else {
+                $("flagChasing").checked = false;
+                setQuoteStatus(`<strong>${displayName}</strong> · ${m.market || ""} · ${Math.round(price).toLocaleString("ko-KR")}원 (<span class="text-rose-600 font-bold">${pct > 0 ? "+" : ""}${pct.toFixed(2)}%</span>) · 초기 목표가(+15%)·손절가(-7%) 자동 설정`, "info");
+                showToast(`${displayName} 판독 준비 완료 (목표가 +15%, 손절가 -7%)`);
+              }
+
+              updateAnalyzer();
+              updateRedTeamPrompt();
+              saveState();
+              if (window.innerWidth < 1024 && $("verdictCard")) {
+                $("verdictCard").scrollIntoView({ behavior: "smooth", block: "start" });
+              }
+            });
+          });
+        } catch (err) {
+          const msg = "급등주 목록을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.";
+          status.classList.remove("bg-slate-50", "border-slate-200", "text-slate-600");
+          status.classList.add("bg-rose-50", "border-rose-200", "text-rose-700");
+          status.textContent = msg;
+          showToast(msg);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = prevText;
+        }
+      });
+
       $("copyBriefingBtn").addEventListener("click", () => copyText($("briefingBox").textContent));
       $("copySystemPromptBtn").addEventListener("click", () => copyText($("systemPromptBox").textContent));
       $("copyRedTeamBtn").addEventListener("click", () => copyText($("redTeamPromptBox").textContent));
