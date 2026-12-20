@@ -164,6 +164,12 @@
                   </button>
                 </div>
                 <div id="quoteStatusBox" class="hidden mt-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed"></div>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  <button type="button" id="addAlertBtn" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold whitespace-nowrap shrink-0 transition">
+                    🔔 목표가·손절가 알림 등록
+                  </button>
+                  <span id="alertHint" class="text-[11px] text-slate-400">장중에 피클이 10분마다 확인해 알려드려요</span>
+                </div>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1" for="currencyMode">통화 선택</label>
@@ -330,6 +336,16 @@
 
         <!-- Right Dashboard -->
         <div class="lg:col-span-7 space-y-5">
+          <!-- Registered Watchlist Alerts Card -->
+          <div id="alertsCard" class="card p-4 border border-amber-200 bg-amber-50/40">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h3 class="text-sm font-bold text-slate-900">🔔 등록된 감시 종목</h3>
+              <span id="alertsCount" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold shrink-0">0개</span>
+            </div>
+            <div id="alertsStatus" class="text-xs text-slate-500 mt-1">등록된 감시 종목이 없습니다. 종목을 입력한 뒤 [🔔 목표가·손절가 알림 등록]을 눌러 보세요.</div>
+            <div id="alertsList" class="mt-2 space-y-2"></div>
+          </div>
+
           <!-- Verdict Banner -->
           <div id="verdictCard" class="card p-5 border-l-4 border-l-emerald-500">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -1210,6 +1226,7 @@
     let radarChart = null;
     let decisionLogs = [];
     let currentCurrency = "KRW";
+    let alertItems = [];
 
     function $(id) {
       return document.getElementById(id);
@@ -2723,6 +2740,204 @@
       return out;
     }
 
+    // 목표가·손절가 알림 장부 연동
+    async function loadAlerts(showError = true) {
+      try {
+        const res = await fetch(`${QUOTE_PROXY_URL}?mode=alerts`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || "알림 목록 조회 실패");
+        alertItems = Array.isArray(data.items) ? data.items : [];
+        renderAlerts();
+      } catch (err) {
+        if (showError) {
+          $("alertsStatus").textContent = "알림 목록을 불러오지 못했습니다.";
+        }
+      }
+    }
+
+    function renderAlerts() {
+      const countEl = $("alertsCount");
+      const statusEl = $("alertsStatus");
+      const listEl = $("alertsList");
+      if (!countEl || !statusEl || !listEl) return;
+
+      countEl.textContent = `${alertItems.length}개`;
+      listEl.innerHTML = "";
+
+      if (!alertItems.length) {
+        statusEl.textContent = "등록된 감시 종목이 없습니다. 종목을 입력한 뒤 [🔔 목표가·손절가 알림 등록]을 눌러 보세요.";
+        return;
+      }
+
+      statusEl.textContent = "";
+      alertItems.forEach((item) => {
+        const currency = item.currency === "USD" ? "USD" : "KRW";
+        const row = document.createElement("div");
+        row.className = "p-2.5 rounded-xl bg-white border border-amber-200/80 flex flex-wrap items-center justify-between gap-2 min-w-0";
+        row.dataset.code = String(item.code || "");
+        row.dataset.id = String(item.id || "");
+
+        const info = document.createElement("div");
+        info.className = "min-w-0 flex-1 space-y-0.5";
+
+        const titleRow = document.createElement("div");
+        titleRow.className = "flex flex-wrap items-center gap-1.5 min-w-0";
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "text-xs font-bold text-slate-900 break-words";
+        nameEl.textContent = `${item.name || item.code} (${item.code})`;
+
+        const curBadge = document.createElement("span");
+        curBadge.className = "px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0";
+        curBadge.textContent = currency;
+
+        titleRow.appendChild(nameEl);
+        titleRow.appendChild(curBadge);
+
+        const priceRow = document.createElement("div");
+        priceRow.className = "text-[11px] text-slate-600 break-words";
+        priceRow.textContent = `목표 ${fmtMoney(item.target, currency)} · 손절 ${fmtMoney(item.stop, currency)}`;
+
+        info.appendChild(titleRow);
+        info.appendChild(priceRow);
+
+        const actions = document.createElement("div");
+        actions.className = "flex items-center gap-1.5 shrink-0 flex-wrap";
+
+        const loadBtn = document.createElement("button");
+        loadBtn.type = "button";
+        loadBtn.dataset.action = "load-alert";
+        loadBtn.className = "px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 transition";
+        loadBtn.textContent = "불러오기";
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.dataset.action = "remove-alert";
+        removeBtn.className = "px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-semibold whitespace-nowrap shrink-0 transition";
+        removeBtn.textContent = "해제";
+
+        actions.appendChild(loadBtn);
+        actions.appendChild(removeBtn);
+
+        row.appendChild(info);
+        row.appendChild(actions);
+        listEl.appendChild(row);
+      });
+    }
+
+    async function addPriceAlert() {
+      const rawStock = ($("stockName").value || "").trim();
+      if (!rawStock) {
+        showToast("종목명 또는 티커를 입력해 주세요.");
+        $("stockName").focus();
+        return;
+      }
+
+      const target = Number($("targetPrice").value);
+      const stop = Number($("stopPrice").value);
+      if (!Number.isFinite(target) || !Number.isFinite(stop) || target <= 0 || stop <= 0) {
+        showToast("목표가와 손절 기준가를 0보다 큰 숫자로 입력해 주세요.");
+        return;
+      }
+
+      const btn = $("addAlertBtn");
+      const prevText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "등록 중…";
+
+      try {
+        let name = "";
+        let code = "";
+        let currency = $("currencyMode").value === "USD" ? "USD" : "KRW";
+
+        const matched = rawStock.match(/^(.*?)\s*\(([A-Za-z0-9.\-^=]+)\)\s*$/);
+        if (matched) {
+          name = matched[1].trim();
+          code = matched[2].trim();
+        } else {
+          const qRes = await fetch(`${QUOTE_PROXY_URL}?q=${encodeURIComponent(rawStock)}`);
+          if (!qRes.ok) throw new Error("시세 조회 실패");
+          const qData = await qRes.json();
+          if (!qData || !qData.ok || !qData.code) {
+            showToast((qData && qData.error) || `종목을 찾을 수 없습니다: ${rawStock}`);
+            return;
+          }
+          code = String(qData.code).trim();
+          name = String(qData.name || rawStock).trim();
+          currency = qData.currency === "USD" ? "USD" : "KRW";
+        }
+
+        if (!name) name = code;
+
+        const url = `${QUOTE_PROXY_URL}?mode=addAlert&code=${encodeURIComponent(code)}&name=${encodeURIComponent(name)}&currency=${encodeURIComponent(currency)}&target=${encodeURIComponent(target)}&stop=${encodeURIComponent(stop)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (!data || !data.ok) {
+          showToast((data && data.error) || "알림을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+          return;
+        }
+
+        alertItems = Array.isArray(data.items) ? data.items : alertItems;
+        renderAlerts();
+        showToast(`${name}(${code}) 목표 ${fmtMoney(target, currency)} · 손절 ${fmtMoney(stop, currency)} 장중 알림 등록 완료`);
+      } catch (err) {
+        showToast("알림을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevText;
+      }
+    }
+
+    async function loadAlertToInputs(item) {
+      if (!item) return;
+      const currency = item.currency === "USD" ? "USD" : "KRW";
+      $("stockName").value = `${item.name} (${item.code})`;
+      $("currencyMode").value = currency;
+      $("targetPrice").value = item.target;
+      $("stopPrice").value = item.stop;
+
+      // 목표가·손절가가 덮어쓰기 되지 않도록 현재가만 단독 조회 (fetchQuoteAndAnalyze 호출 금지)
+      try {
+        const res = await fetch(`${QUOTE_PROXY_URL}?q=${encodeURIComponent(item.code)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok && Number(data.price) > 0) {
+            $("currentPrice").value = Number(data.price);
+          }
+        }
+      } catch (err) {
+        // 시세 조회 실패해도 기존 목표/손절 필드는 유지
+      }
+
+      updateAnalyzer();
+      updateRedTeamPrompt();
+      saveState();
+      showToast(`${item.name}(${item.code}) 감시 기준을 불러왔습니다.`);
+      if (window.innerWidth < 1024 && $("verdictCard")) {
+        $("verdictCard").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+
+    async function removePriceAlert(item) {
+      if (!item) return;
+      try {
+        const res = await fetch(`${QUOTE_PROXY_URL}?mode=removeAlert&code=${encodeURIComponent(item.code)}`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (!data || !data.ok) {
+          showToast((data && data.error) || "알림을 해제하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+          return;
+        }
+        alertItems = Array.isArray(data.items) ? data.items : [];
+        renderAlerts();
+        showToast(`${item.name}(${item.code}) 알림 감시를 해제했습니다.`);
+      } catch (err) {
+        showToast("알림을 해제하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      }
+    }
+
     // Bind events
     window.addEventListener("DOMContentLoaded", () => {
       loadSavedState();
@@ -3229,6 +3444,24 @@
         renderLogs();
         showToast("현재 판독 결과가 로그에 저장되었습니다.");
       });
+
+      $("addAlertBtn").addEventListener("click", addPriceAlert);
+      $("alertsList").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-action]");
+        if (!btn) return;
+        const row = btn.closest("[data-code],[data-id]");
+        if (!row) return;
+        const code = row.dataset.code || "";
+        const id = row.dataset.id || "";
+        const item = alertItems.find(x => (id && String(x.id) === id) || (code && String(x.code) === code));
+        if (!item) return;
+        if (btn.dataset.action === "load-alert") {
+          loadAlertToInputs(item);
+        } else if (btn.dataset.action === "remove-alert") {
+          removePriceAlert(item);
+        }
+      });
+      loadAlerts(false);
     });
   </script>
 </body>
