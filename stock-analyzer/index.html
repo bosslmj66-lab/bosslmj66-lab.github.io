@@ -2747,6 +2747,16 @@
     }
 
     // 목표가·손절가 알림 장부 연동
+    function normalizeQuoteQuery(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return "";
+      const codeMatch = s.match(/[\(（]\s*(\d{6}|[A-Za-z][A-Za-z0-9.\-^=]*)\s*[\)）]/);
+      if (codeMatch && codeMatch[1]) {
+        return codeMatch[1].trim();
+      }
+      return s.replace(/[\(\)（）]/g, " ").replace(/\s+/g, " ").trim();
+    }
+
     async function loadAlerts(showError = true) {
       try {
         const res = await fetch(`${QUOTE_PROXY_URL}?mode=alerts`);
@@ -2862,7 +2872,8 @@
           name = matched[1].trim();
           code = matched[2].trim();
         } else {
-          const qRes = await fetch(`${QUOTE_PROXY_URL}?q=${encodeURIComponent(rawStock)}`);
+          const fallbackQuery = normalizeQuoteQuery(rawStock);
+          const qRes = await fetch(`${QUOTE_PROXY_URL}?q=${encodeURIComponent(fallbackQuery)}`);
           if (!qRes.ok) throw new Error("시세 조회 실패");
           const qData = await qRes.json();
           if (!qData || !qData.ok || !qData.code) {
@@ -3015,6 +3026,7 @@
           $("stockName").focus();
           return;
         }
+        const query = normalizeQuoteQuery(q);
         const btn = $("fetchQuoteBtn");
         const prevText = btn.textContent;
         btn.disabled = true;
@@ -3022,7 +3034,7 @@
         setQuoteStatus(`<strong>${q}</strong> 시세를 조회하고 있습니다…`, "info");
 
         try {
-          const res = await fetch(`${QUOTE_PROXY_URL}?q=${encodeURIComponent(q)}`);
+          const res = await fetch(`${QUOTE_PROXY_URL}?q=${encodeURIComponent(query)}`);
           if (!res.ok) throw new Error("HTTP " + res.status);
           const data = await res.json();
           if (!data || !data.ok) {
