@@ -931,6 +931,12 @@
           </button>
         </div>
         <div id="moversStatus" class="hidden p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600"></div>
+        <div id="moversTop5" class="hidden"></div>
+        <div class="flex items-center justify-end">
+          <button type="button" id="moversAllToggleBtn" class="hidden px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold border border-slate-200 whitespace-nowrap shrink-0 transition">
+            전체 20종목 접기 ▴
+          </button>
+        </div>
         <div id="moversList" class="space-y-2">
           <p class="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
             위 버튼을 누르면 코스피·코스닥 상승률 상위 20종목을 불러옵니다.
@@ -3112,10 +3118,162 @@
       });
 
       // 급등주 목록 불러오기 & 종목 [원칙 판독] 연동
+      function applyMoverToAnalyzer(m) {
+        if (!m) return;
+        const price = Number(m.price) || 0;
+        const pct = Number(m.changePct) || 0;
+        const displayName = m.code ? `${m.name} (${m.code})` : m.name;
+
+        document.querySelector('[data-tab="analyzer"]').click();
+        $("stockName").value = displayName;
+        $("currencyMode").value = "KRW";
+        $("positionType").value = "new";
+        $("currentPrice").value = price;
+        $("entryPrice").value = price;
+        $("targetPrice").value = roundToTick(price * 1.15, "KRW");
+        $("stopPrice").value = roundToTick(price * 0.93, "KRW");
+
+        if (pct >= 15) {
+          $("flagChasing").checked = true;
+          const warnMsg = `오늘 +${pct.toFixed(2)}% 급등 종목입니다. 추격매수 위험을 먼저 점검하세요.`;
+          setQuoteStatus(`<strong>${displayName}</strong> · ${m.market || ""} · ${Math.round(price).toLocaleString("ko-KR")}원 (<span class="text-rose-600 font-bold">+${pct.toFixed(2)}%</span>) — ${warnMsg}`, "warn");
+          showToast(warnMsg);
+        } else {
+          $("flagChasing").checked = false;
+          setQuoteStatus(`<strong>${displayName}</strong> · ${m.market || ""} · ${Math.round(price).toLocaleString("ko-KR")}원 (<span class="text-rose-600 font-bold">${pct > 0 ? "+" : ""}${pct.toFixed(2)}%</span>) · 초기 목표가(+15%)·손절가(-7%) 자동 설정`, "info");
+          showToast(`${displayName} 판독 준비 완료 (목표가 +15%, 손절가 -7%)`);
+        }
+
+        updateAnalyzer();
+        updateRedTeamPrompt();
+        saveState();
+        if (window.innerWidth < 1024 && $("verdictCard")) {
+          $("verdictCard").scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+
+      // AI 원칙 기반 TOP 5 선별 로직
+      function selectTop5Movers(items) {
+        const enriched = (items || []).map(m => {
+          const pct = Number(m.changePct) || 0;
+          const tv = Number(m.tradingValue) || 0;
+          const alertText = `${m.warning || ""} ${m.marketAlertType || ""}`;
+          const nameStr = String(m.name || "");
+          const isHot = pct >= 25 || /투자경고|관리종목|거래정지/.test(alertText) || /투자경고/.test(nameStr);
+          const isDerivative = /(ETN|레버리지|인버스|선물)/i.test(nameStr);
+          return { ...m, _pct: pct, _tv: tv, _isHot: isHot, _isDerivative: isDerivative };
+        });
+
+        const tier1 = enriched
+          .filter(m => !m._isHot && !m._isDerivative && m._pct >= 3 && m._pct <= 20)
+          .sort((a, b) => b._tv - a._tv);
+
+        const picked = tier1.slice(0, 5);
+        const pickedKeys = new Set(picked.map(m => String(m.code || m.name)));
+
+        if (picked.length < 5) {
+          const tier2 = enriched
+            .filter(m => !pickedKeys.has(String(m.code || m.name)))
+            .sort((a, b) => b._tv - a._tv);
+          for (const m of tier2) {
+            if (picked.length >= 5) break;
+            picked.push(m);
+            pickedKeys.add(String(m.code || m.name));
+          }
+        }
+        return picked;
+      }
+
+      function getTop5Comment(m) {
+        if (m._isHot) return "단기 급등 · 추격매수 주의";
+        if (m._isDerivative) return "레버리지·인버스 상품 · 원칙상 보류";
+        if (m._pct >= 15) return "단기 급등 · 분할 접근 검토";
+        if (m._tv >= 1000) return "거래대금 충분 · 분할 접근 검토";
+        if (m._tv >= 300) return "거래대금 보통 · 소액 분할 검토";
+        return "거래대금 얇음 · 관망 권장";
+      }
+
+      function renderMoversTop5(items) {
+        const box = $("moversTop5");
+        if (!box) return;
+        const top5 = selectTop5Movers(items);
+        if (!top5.length) {
+          box.classList.add("hidden");
+          box.innerHTML = "";
+          return;
+        }
+
+        const rowsHtml = top5.map((m, i) => {
+          const pct = m._pct;
+          const price = Number(m.price) || 0;
+          const pctColor = pct > 0 ? "text-rose-400" : pct < 0 ? "text-sky-400" : "text-slate-300";
+          const marketCls = m.market === "KOSPI"
+            ? "bg-blue-500/20 text-blue-200 border border-blue-400/30"
+            : "bg-emerald-500/20 text-emerald-200 border border-emerald-400/30";
+          const hotBadge = m._isHot
+            ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30 shrink-0">⚠️ 과열</span>`
+            : "";
+          const derivBadge = m._isDerivative
+            ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-200 border border-purple-400/30 shrink-0">파생·레버리지</span>`
+            : "";
+          const comment = getTop5Comment(m);
+
+          return `
+            <div class="bg-white/5 border border-white/10 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-w-0">
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                  <span class="px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-300 border border-amber-300/30 text-[10px] font-extrabold shrink-0">${i + 1}위</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${marketCls}">${m.market || "KRX"}</span>
+                  <span class="text-sm font-bold text-white break-words">${m.name || "-"}</span>
+                  <span class="text-[11px] text-slate-400 shrink-0">${m.code || ""}</span>
+                  ${hotBadge}
+                  ${derivBadge}
+                </div>
+                <div class="flex items-center gap-2.5 text-xs flex-wrap">
+                  <span class="font-semibold text-slate-100">${Math.round(price).toLocaleString("ko-KR")}원</span>
+                  <span class="font-bold ${pctColor}">${pct > 0 ? "+" : ""}${pct.toFixed(2)}%</span>
+                  <span class="text-slate-300">거래대금 ${m.tradingValueText || "-"}</span>
+                </div>
+                <p class="text-[11px] text-cyan-200/90">${comment}</p>
+              </div>
+              <button type="button" class="top5-analyze-btn px-3 py-1.5 rounded-lg bg-cyan-300 hover:bg-cyan-200 text-slate-950 text-xs font-extrabold whitespace-nowrap shrink-0 self-end sm:self-auto transition" data-top5-idx="${i}">
+                원칙 판독
+              </button>
+            </div>
+          `;
+        }).join("");
+
+        box.className = "rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-[#0b1b3a] via-[#12275a] to-[#0a1730] text-white space-y-3 shadow-md border border-cyan-400/20";
+        box.innerHTML = `
+          <div class="space-y-1">
+            <span class="inline-block px-2 py-0.5 rounded-full bg-cyan-400/15 text-cyan-200 border border-cyan-300/30 text-[10px] font-bold">AI 원칙 필터</span>
+            <h3 class="text-base sm:text-lg font-extrabold tracking-tight text-white">🏆 오늘의 급등주 TOP 5</h3>
+            <p class="text-xs text-cyan-100/80">거래대금·등락률·리스크를 종합한 AI 원칙 상위 5종목</p>
+          </div>
+          <div class="space-y-2">${rowsHtml}</div>
+          <p class="text-[11px] text-slate-300/80 pt-1">과열·추격 구간(+25% 이상·투자경고)과 레버리지·인버스 ETN은 후순위로 선별합니다.</p>
+        `;
+
+        box.querySelectorAll(".top5-analyze-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.dataset.top5Idx);
+            applyMoverToAnalyzer(top5[idx]);
+          });
+        });
+      }
+
+      $("moversAllToggleBtn").addEventListener("click", () => {
+        const list = $("moversList");
+        const btn = $("moversAllToggleBtn");
+        const isHidden = list.classList.toggle("hidden");
+        btn.textContent = isHidden ? "전체 20종목 펼치기 ▾" : "전체 20종목 접기 ▴";
+      });
+
       $("loadMoversBtn").addEventListener("click", async () => {
         const btn = $("loadMoversBtn");
         const status = $("moversStatus");
         const list = $("moversList");
+        const toggleBtn = $("moversAllToggleBtn");
         const prevText = btn.textContent;
         btn.disabled = true;
         btn.textContent = "불러오는 중…";
@@ -3133,6 +3291,12 @@
 
           const items = data.items.slice(0, 20);
           status.textContent = `상승률 상위 ${items.length}종목 로드 완료 (최근 장 마감 기준)`;
+          renderMoversTop5(items);
+          if (toggleBtn) {
+            toggleBtn.classList.remove("hidden");
+            toggleBtn.textContent = "전체 20종목 접기 ▴";
+          }
+          list.classList.remove("hidden");
           list.innerHTML = items.map((m, idx) => {
             const pct = Number(m.changePct) || 0;
             const price = Number(m.price) || 0;
@@ -3166,37 +3330,7 @@
           list.querySelectorAll(".mover-analyze-btn").forEach(ab => {
             ab.addEventListener("click", () => {
               const m = items[Number(ab.dataset.idx)];
-              if (!m) return;
-              const price = Number(m.price) || 0;
-              const pct = Number(m.changePct) || 0;
-              const displayName = m.code ? `${m.name} (${m.code})` : m.name;
-
-              document.querySelector('[data-tab="analyzer"]').click();
-              $("stockName").value = displayName;
-              $("currencyMode").value = "KRW";
-              $("positionType").value = "new";
-              $("currentPrice").value = price;
-              $("entryPrice").value = price;
-              $("targetPrice").value = roundToTick(price * 1.15, "KRW");
-              $("stopPrice").value = roundToTick(price * 0.93, "KRW");
-
-              if (pct >= 15) {
-                $("flagChasing").checked = true;
-                const warnMsg = `오늘 +${pct.toFixed(2)}% 급등 종목입니다. 추격매수 위험을 먼저 점검하세요.`;
-                setQuoteStatus(`<strong>${displayName}</strong> · ${m.market || ""} · ${Math.round(price).toLocaleString("ko-KR")}원 (<span class="text-rose-600 font-bold">+${pct.toFixed(2)}%</span>) — ${warnMsg}`, "warn");
-                showToast(warnMsg);
-              } else {
-                $("flagChasing").checked = false;
-                setQuoteStatus(`<strong>${displayName}</strong> · ${m.market || ""} · ${Math.round(price).toLocaleString("ko-KR")}원 (<span class="text-rose-600 font-bold">${pct > 0 ? "+" : ""}${pct.toFixed(2)}%</span>) · 초기 목표가(+15%)·손절가(-7%) 자동 설정`, "info");
-                showToast(`${displayName} 판독 준비 완료 (목표가 +15%, 손절가 -7%)`);
-              }
-
-              updateAnalyzer();
-              updateRedTeamPrompt();
-              saveState();
-              if (window.innerWidth < 1024 && $("verdictCard")) {
-                $("verdictCard").scrollIntoView({ behavior: "smooth", block: "start" });
-              }
+              applyMoverToAnalyzer(m);
             });
           });
         } catch (err) {
