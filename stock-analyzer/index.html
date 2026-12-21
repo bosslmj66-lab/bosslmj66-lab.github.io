@@ -123,10 +123,90 @@
           <input id="cbMaxDd" type="number" step="1" value="-10" class="w-16 px-2 py-1 border border-slate-300 rounded-md bg-white text-slate-900 font-semibold" />
         </label>
       </div>
+      <p class="term-help w-full text-[11px] text-slate-500 leading-snug" title="서킷브레이커 = 계좌 손실이 정한 한도에 닿으면 신규 매수를 멈추는 안전장치입니다">서킷브레이커 = 계좌 손실이 정한 한도에 닿으면 신규 매수를 멈추는 안전장치입니다</p>
     </div>
 
     <!-- TAB 1: ANALYZER -->
     <section id="tab-analyzer" class="tab-panel space-y-6">
+      <!-- [추가 1] 오늘의 테마 포착 & 주도주 선점 -->
+      <div id="themeRadarCard" class="card p-4 sm:p-5 space-y-3 border-l-4 border-l-rose-500">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div class="min-w-0">
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🔥 오늘의 테마 포착 &amp; 주도주 선점</h2>
+            <p class="text-xs text-slate-600 mt-0.5">오늘 자금이 몰리는 상위 테마와 대장주·주도주 — [원칙 판독] 한 번으로 최적 플랜까지</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 flex-wrap">
+            <span id="themesUpdatedAt" class="text-[11px] text-slate-400 whitespace-nowrap"></span>
+            <button type="button" id="loadThemesBtn" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 disabled:opacity-60 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">
+              테마 새로고침
+            </button>
+          </div>
+        </div>
+        <div id="themesStatus" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+          오늘의 테마를 불러오고 있습니다…
+        </div>
+        <div id="themesList" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+        <p class="text-[11px] text-slate-400">네이버페이 증권 테마 랭킹(일간 상승률 상위) 기준 · 투자 자문이 아닌 참고용</p>
+      </div>
+
+      <!-- [추가 2] 한눈에 보는 실전 결론 카드 -->
+      <div id="actionGuideCard" class="card p-4 sm:p-5 space-y-3.5 border-l-4 border-l-emerald-500 bg-gradient-to-br from-white to-slate-50/70">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🎯 한눈에 보는 실전 결론</h2>
+            <span id="guideVerdictBadge" class="px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-emerald-100 text-emerald-800 whitespace-nowrap">매수 가능 · 분할 진입</span>
+          </div>
+          <span id="guideScore" class="text-sm font-extrabold text-slate-900 whitespace-nowrap">원칙 점수 78점</span>
+        </div>
+        <p id="guideActionLine" class="text-sm font-semibold text-slate-800 leading-relaxed">
+          종목을 선택하거나 [🔍 시세 불러와서 분석]을 누르면 최적 진입·익절·손절 플랜이 여기에 요약됩니다.
+        </p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+          <div class="p-2.5 rounded-xl bg-white border border-slate-200 min-w-0">
+            <div class="text-[11px] text-slate-500">1차 목표가</div>
+            <div id="guideTarget1" class="text-sm font-extrabold text-emerald-700 mt-0.5 break-words">-</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-white border border-slate-200 min-w-0">
+            <div class="text-[11px] text-slate-500">2차 목표가</div>
+            <div id="guideTarget2" class="text-sm font-extrabold text-blue-700 mt-0.5 break-words">-</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-white border border-slate-200 min-w-0">
+            <div class="text-[11px] text-slate-500">손절가</div>
+            <div id="guideStop" class="text-sm font-extrabold text-rose-600 mt-0.5 break-words">-</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-white border border-slate-200 min-w-0">
+            <div class="text-[11px] text-slate-500">손익비</div>
+            <div id="guideRR" class="text-sm font-extrabold text-slate-900 mt-0.5 break-words">-</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-white border border-slate-200 min-w-0">
+            <div class="text-[11px] text-slate-500">적정 투자금</div>
+            <div id="guideInvest" class="text-xs font-extrabold text-slate-900 mt-0.5 break-words">-</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-white border border-slate-200 min-w-0">
+            <div class="text-[11px] text-slate-500">예상 최대손실</div>
+            <div id="guideMaxLoss" class="text-xs font-extrabold text-rose-600 mt-0.5 break-words">-</div>
+          </div>
+        </div>
+        <div id="guideSplitLine" class="text-xs font-semibold text-blue-900 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
+          1차 목표 40% 익절 → 손절선 본전 상향 · 2차 목표 40% 익절 → 잔여 20% 트레일링
+        </div>
+        <div id="guideRiskLine" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+          재무·공시 자동 점검 대기 중 — 시세를 불러오면 공식 재무·공시 위험 신호가 여기에 요약됩니다.
+        </div>
+        <div class="flex flex-wrap items-center gap-2 pt-0.5">
+          <button type="button" id="applyPlanBtn" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">
+            추천 가격 적용
+          </button>
+          <button type="button" id="applyGuideSharesBtn" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">
+            권장 수량 적용
+          </button>
+          <button type="button" id="guideToRedTeamBtn" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold whitespace-nowrap shrink-0 transition">
+            레드팀 점검 →
+          </button>
+        </div>
+        <p class="term-help text-[11px] text-slate-500" title="손익비 = 잃을 돈 1원당 벌 수 있는 돈입니다 (1:1.5면 1원 걸고 1.5원 번다)">손익비 = 잃을 돈 1원당 벌 수 있는 돈입니다 (1:1.5면 1원 걸고 1.5원 번다)</p>
+      </div>
+
       <div class="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">
         <span class="text-xs font-semibold text-amber-900">오늘 코스피·코스닥 급등 종목을 바로 판독해 보세요.</span>
         <button type="button" id="goToMoversBtn" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">
@@ -368,6 +448,7 @@
             <p id="verdictDesc" class="text-sm text-slate-600 mt-1">
               손절 기준과 비중 한도가 안정적입니다. 단기 뉴스에 흔들리지 말고 목표가·손절가 기준을 유지하세요.
             </p>
+            <p class="term-help text-[11px] text-slate-500 mt-1" title="손익비 = 잃을 돈 1원당 벌 수 있는 돈입니다 (1:1.5면 1원 걸고 1.5원 번다)">손익비 = 잃을 돈 1원당 벌 수 있는 돈입니다 (1:1.5면 1원 걸고 1.5원 번다)</p>
             <div id="warningList" class="mt-3 space-y-1.5"></div>
           </div>
 
@@ -451,6 +532,7 @@
             <div class="card p-4 space-y-2">
               <h3 class="text-sm font-bold text-slate-900">분할매매 & 트레일링 스톱 가이드</h3>
               <div id="splitPlanBox" class="space-y-1.5 text-xs text-slate-700"></div>
+              <p class="term-help text-[11px] text-slate-500 leading-snug" title="트레일링 스톱 = 주가가 오르면 손절선도 따라 올려 이익을 지키는 방식 · 분할익절 = 한 번에 다 팔지 않고 나눠서 파는 것">트레일링 스톱 = 주가가 오르면 손절선도 따라 올려 이익을 지키는 방식 · 분할익절 = 한 번에 다 팔지 않고 나눠서 파는 것</p>
             </div>
           </div>
 
@@ -473,6 +555,29 @@
               보유 종목 CSV를 불러오면 계좌 총 평가액, 현금 비중, 섹터별 합산 비중이 여기에 요약됩니다.
             </div>
           </div>
+
+          <!-- [추가 4] 쉬운 말 풀이 (용어 사전) -->
+          <details id="glossaryCard" class="card p-4 sm:p-5 group">
+            <summary class="text-sm font-bold text-slate-900 cursor-pointer list-none flex items-center justify-between gap-2 select-none">
+              <span>📖 쉬운 말 풀이 (용어 사전)</span>
+              <span class="text-xs font-semibold text-slate-400 group-open:rotate-180 transition-transform">▾</span>
+            </summary>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 text-[11px] text-slate-700 leading-relaxed">
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><strong>손익비</strong> = 잃을 돈 1원당 벌 수 있는 돈입니다 (1:1.5면 1원 걸고 1.5원 번다)</div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><strong>PER</strong> = 회사가 1년 버는 이익 대비 주가가 몇 배인지 (낮을수록 싸다)</div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><strong>PBR</strong> = 회사 순자산 대비 주가가 몇 배인지 (1배 미만이면 장부가보다 싸다)</div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><strong>부채비율</strong> = 내 돈(자기자본) 대비 빚이 얼마인지 (200% 넘으면 빚이 내 돈의 2배)</div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><strong>ROE</strong> = 내 돈으로 1년에 몇 %를 버는지 (높을수록 좋다)</div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><strong>영업이익률</strong> = 매출 100원 중 본업으로 남기는 이익(원)</div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><strong>트레일링 스톱</strong> = 주가가 오르면 손절선도 따라 올려 이익을 지키는 방식</div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><strong>분할익절</strong> = 한 번에 다 팔지 않고 목표 구간마다 나눠서 파는 것</div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><strong>켈리 비중</strong> = 승률과 손익비로 계산한 최대 복리 비중, 그 절반이 하프 켈리</div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><strong>EV(기대값)</strong> = 같은 매매를 여러 번 했을 때 평균적으로 남는 수익률</div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><strong>MDD</strong> = 고점 대비 가장 많이 빠진 폭(최대 낙폭)</div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100"><strong>서킷브레이커</strong> = 계좌 손실이 정한 한도에 닿으면 신규 매수를 멈추는 안전장치</div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100 sm:col-span-2"><strong>레드팀</strong> = 내 편이 아니라 반대편에서 내 매수 이유의 허점을 공격해 보는 점검</div>
+            </div>
+          </details>
 
           <!-- Morning Briefing Output -->
           <div class="card p-5">
@@ -625,6 +730,10 @@
               <p class="text-sm text-slate-600 mt-1">
                 내 의도를 숨기고 AI가 반대 근거부터 찾도록 강제하는 질문문을 만듭니다.
               </p>
+              <p class="term-help text-[11px] text-slate-500 mt-1" title="레드팀 = 내 편이 아니라 반대편에서 내 매수 이유의 허점을 공격해 보는 점검입니다">레드팀 = 내 편이 아니라 반대편에서 내 매수 이유의 허점을 공격해 보는 점검입니다</p>
+            </div>
+            <div id="redTeamFundWarnings" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed">
+              시세를 불러오면 공식 재무·공시 기반 자동 경고가 여기에 표시됩니다.
             </div>
             <div class="space-y-3">
               <div>
@@ -704,6 +813,7 @@
                 <p id="evValue" class="text-sm font-extrabold text-blue-700">-</p>
               </div>
             </div>
+            <p class="term-help text-[11px] text-slate-500" title="EV(기대값) = 같은 매매를 여러 번 했을 때 평균적으로 남는 수익률입니다">EV(기대값) = 같은 매매를 여러 번 했을 때 평균적으로 남는 수익률입니다</p>
             <div class="grid grid-cols-2 gap-2 text-center">
               <div class="p-2.5 rounded-xl bg-blue-50/60 border border-blue-100">
                 <p class="text-[11px] text-blue-800">지수 대비 평균 알파 (초과수익)</p>
@@ -1109,6 +1219,7 @@
           </div>
         </div>
         <p id="kellyAdviceText" class="text-xs text-slate-600"></p>
+        <p class="term-help text-[11px] text-slate-500" title="켈리 비중 = 승률과 손익비로 계산한 '가장 빨리 불어나는 투자 비중', 그 절반이 계좌가 덜 흔들리는 하프 켈리 권장치입니다">켈리 비중 = 승률과 손익비로 계산한 '가장 빨리 불어나는 투자 비중', 그 절반이 계좌가 덜 흔들리는 하프 켈리 권장치입니다</p>
       </div>
 
       <!-- Theme Stock Early Entry Detector -->
@@ -1363,6 +1474,8 @@
       });
       if (data.flagChasing !== undefined) $("flagChasing").checked = Boolean(data.flagChasing);
       if (data.flagNoStop !== undefined) $("flagNoStop").checked = Boolean(data.flagNoStop);
+      window.__latestQuoteData = null;
+      window.__themeLeaderData = null;
       currentCurrency = getCurrency();
     }
 
@@ -1718,6 +1831,15 @@
         warnings.push(`펀더멘털·심리 평균 점수(${avgFund.toFixed(1)}/5)가 낮습니다. 근거를 다시 확인하세요.`);
         score -= 12;
       }
+
+      const fundDataForFlags = window.__latestQuoteData || window.__themeLeaderData || null;
+      const fundFlags = getFundamentalRiskFlags(fundDataForFlags);
+      fundFlags.forEach(f => {
+        warnings.push(`재무·공시: ${f.label} — ${f.detail}`);
+        score -= f.penalty;
+      });
+      const fundCritical = fundFlags.some(f => f.critical);
+
       score = Math.max(10, Math.min(100, Math.round(score)));
 
       // Verdict classification
@@ -1745,6 +1867,12 @@
         borderCls = "border-l-blue-500";
         titleText = "목표가 부근에 도달했습니다.";
         descText = "전량 매도 대신 1차 분할익절로 수익을 확정하고 남은 물량은 손절선을 올려 대응하는 편이 안정적입니다.";
+      } else if (fundCritical) {
+        badgeText = "재무·공시 리스크 · 보류";
+        badgeCls = "bg-rose-100 text-rose-800";
+        borderCls = "border-l-rose-500";
+        titleText = "공식 재무·공시에서 위험 신호가 확인됩니다.";
+        descText = `위험 신호: ${fundFlags.filter(f => f.critical).map(f => f.label).join(", ")}. 아래 경고를 확인하고 규모를 줄이거나 조건을 바꾸기 전에는 매수를 보류하세요.`;
       } else if (warnings.length >= 2 || score < 65) {
         badgeText = "보류 · 조건 재설계";
         badgeCls = "bg-amber-100 text-amber-800";
@@ -1836,6 +1964,22 @@
         pnlPct: `${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(2)}%`,
         rr: rrRatio > 0 ? `1:${rrRatio.toFixed(2)}` : "-"
       };
+
+      updateActionGuide({
+        currency,
+        current,
+        stop,
+        target,
+        shares,
+        totalCapital,
+        rrRatio,
+        score,
+        warningsCount: warnings.length,
+        flagChasing,
+        fundCritical,
+        badgeText
+      });
+      updateRedTeamFundWarnings();
     }
 
     function updateCharts({ current, target, stop, shares, sEarn, sVal, sThesis, sCalm, rrRatio, capitalRiskPct, currency, scenarioValues }) {
@@ -1946,6 +2090,103 @@
       }
     }
 
+
+    function updateRedTeamFundWarnings() {
+      const box = $("redTeamFundWarnings");
+      if (!box) return;
+      const data = window.__latestQuoteData || window.__themeLeaderData || null;
+      const f = data && data.fundamentals;
+      if (!f || f.ok === false) {
+        box.className = "p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed";
+        box.textContent = "시세를 불러오면 공식 재무·공시 기반 자동 경고가 여기에 표시됩니다.";
+        return;
+      }
+      const flags = getFundamentalRiskFlags(data);
+      const unit = f.unit || (f.currency === "USD" ? "백만 USD" : "억원");
+      const opMargin = f.operatingMargin !== undefined ? f.operatingMargin : f.opMargin;
+      const perfLine = `${f.period || "최근"} 실적 · 매출 ${formatFundAmt(f.revenue, unit)} / 영업이익 ${formatFundAmt(f.operatingProfit, unit)} / 순이익 ${formatFundAmt(f.netIncome, unit)} · PER ${formatFundMetric(f.per, "배")} · PBR ${formatFundMetric(f.pbr, "배")} · 부채비율 ${formatFundMetric(f.debtRatio, "%")} · ROE ${formatFundMetric(f.roe, "%")} · 영업이익률 ${formatFundMetric(opMargin, "%")}`;
+
+      if (flags.length) {
+        box.className = "p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 leading-relaxed space-y-1";
+        box.innerHTML = `<div class="font-extrabold">자동 재무·공시 경고: ${escFund(flags.map(fl => `${fl.label}(${fl.detail})`).join(" · "))}</div><div class="text-[11px] text-rose-800">${escFund(perfLine)}</div>`;
+      } else {
+        box.className = "p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 leading-relaxed space-y-1";
+        box.innerHTML = `<div class="font-bold">자동 재무·공시 경고 없음 (특이 위험 신호 미탐지)</div><div class="text-[11px] text-emerald-800">${escFund(perfLine)}</div>`;
+      }
+    }
+
+    function updateActionGuide(ctx) {
+      if (!$("actionGuideCard") || !ctx) return;
+      const {
+        currency, current, stop, target, shares, totalCapital,
+        rrRatio, score, warningsCount, flagChasing, fundCritical, badgeText
+      } = ctx;
+
+      const data = window.__latestQuoteData || window.__themeLeaderData || null;
+      const plan = computeOptimalPlan(current, currency, data);
+      const target1 = plan.target1;
+      const target2 = findTargetForNetRR(current, stop, plan.minRR * (plan.strong ? 1.8 : 1.5), currency);
+      const sizing = computeGuideSizing(current, stop, totalCapital);
+      window.__guideRecommendedShares = sizing.recShares;
+      window.__guideRecommendedPlan = { target1, target2, stop: plan.stop };
+
+      const t1Pct = current > 0 ? ((target1 - current) / current) * 100 : 0;
+      const t2Pct = current > 0 ? ((target2 - current) / current) * 100 : 0;
+      const sPct = current > 0 ? ((stop - current) / current) * 100 : 0;
+      const lossPctOfCap = totalCapital > 0 ? (sizing.maxLoss / totalCapital) * 100 : 0;
+
+      let gBadge = "매수 가능 · 분할 진입";
+      let gCls = "px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-emerald-100 text-emerald-800 whitespace-nowrap";
+      let gBorder = "card p-4 sm:p-5 space-y-3.5 border-l-4 border-l-emerald-500 bg-gradient-to-br from-white to-emerald-50/30";
+      let gAction = `1차 목표 ${fmtMoney(target1, currency)}에서 40% 익절, 손절 ${fmtMoney(stop, currency)}(${sPct.toFixed(1)}%) — 권장 ${sizing.recShares.toLocaleString("ko-KR")}주(약 ${fmtMoney(sizing.recInvest, currency)}, 비중 ${sizing.recWeightPct.toFixed(1)}%)로 분할 진입하세요.`;
+
+      if (current <= stop && shares > 0) {
+        gBadge = "손절 대응";
+        gCls = "px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-rose-100 text-rose-800 whitespace-nowrap";
+        gBorder = "card p-4 sm:p-5 space-y-3.5 border-l-4 border-l-rose-600 bg-rose-50/40";
+        gAction = "보유분은 손절 기준가 이하입니다. 원칙대로 비중 축소·손절을 검토하세요.";
+      } else if (flagChasing) {
+        gBadge = "관망 · 추격금지";
+        gCls = "px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-rose-100 text-rose-800 whitespace-nowrap";
+        gBorder = "card p-4 sm:p-5 space-y-3.5 border-l-4 border-l-rose-600 bg-rose-50/40";
+        gAction = "오늘은 따라 사지 말고 눌림을 기다리세요.";
+      } else if (current >= target * 0.96 && shares > 0) {
+        gBadge = "분할익절 구간";
+        gCls = "px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-blue-100 text-blue-800 whitespace-nowrap";
+        gBorder = "card p-4 sm:p-5 space-y-3.5 border-l-4 border-l-blue-600 bg-blue-50/30";
+        gAction = `목표가 구간입니다. 1차·2차 목표(${fmtMoney(target1, currency)} / ${fmtMoney(target2, currency)}) 기준으로 분할익절을 실행하세요.`;
+      } else if (fundCritical) {
+        gBadge = "보류 · 재무·공시 위험";
+        gCls = "px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-rose-100 text-rose-800 whitespace-nowrap";
+        gBorder = "card p-4 sm:p-5 space-y-3.5 border-l-4 border-l-rose-600 bg-rose-50/40";
+        gAction = "공식 재무·공시 위험 신호가 확인되었습니다. 규모를 줄이거나 위험 해소 전까지 매수를 보류하세요.";
+      } else if (warningsCount >= 2 || score < 65) {
+        gBadge = "보류 · 조건 재설계";
+        gCls = "px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-800 whitespace-nowrap";
+        gBorder = "card p-4 sm:p-5 space-y-3.5 border-l-4 border-l-amber-500 bg-amber-50/30";
+        gAction = "손익비·비중·손절 한도를 재설계한 뒤 진입 여부를 다시 판독하세요.";
+      }
+
+      $("actionGuideCard").className = gBorder;
+      $("guideVerdictBadge").className = gCls;
+      $("guideVerdictBadge").textContent = gBadge;
+      $("guideScore").textContent = `원칙 점수 ${score}점`;
+      $("guideActionLine").textContent = gAction;
+      $("guideTarget1").textContent = `${fmtMoney(target1, currency)} (${t1Pct >= 0 ? "+" : ""}${t1Pct.toFixed(1)}%)`;
+      $("guideTarget2").textContent = `${fmtMoney(target2, currency)} (${t2Pct >= 0 ? "+" : ""}${t2Pct.toFixed(1)}%)`;
+      $("guideStop").textContent = `${fmtMoney(stop, currency)} (${sPct.toFixed(1)}%)`;
+      $("guideRR").textContent = rrRatio > 0 ? `1:${rrRatio.toFixed(2)}` : "-";
+      $("guideInvest").textContent = `${fmtMoney(sizing.recInvest, currency)} · ${sizing.recShares.toLocaleString("ko-KR")}주 (${sizing.recWeightPct.toFixed(1)}%)`;
+      $("guideMaxLoss").textContent = `-${fmtMoney(sizing.maxLoss, currency)} · -${lossPctOfCap.toFixed(2)}%`;
+
+      const flags = getFundamentalRiskFlags(data);
+      $("guideRiskLine").textContent = flags.length
+        ? `재무·공시 주의: ${flags.map(fl => `${fl.label}(${fl.detail})`).join(" · ")}`
+        : (data && data.fundamentals && data.fundamentals.ok
+            ? `재무·공시 양호 · 최종 판정: ${badgeText}`
+            : "재무·공시 자동 점검 대기 중 — [🔍 시세 불러와서 분석]으로 공식 재무·공시를 점검하세요.");
+    }
+
     // Red Team Prompt
     function updateRedTeamPrompt() {
       const stock = ($("stockName").value || "검토 중인 종목").trim();
@@ -1970,7 +2211,32 @@
 3. 확인되지 않은 수치·일정·루머는 절대 지어내지 말고, 모르면 모른다고 표시해 줘.
 4. 내가 판단 전 반드시 확인해야 할 공식 데이터(실적 발표, 수주/가이던스, 공시 등) 체크리스트 3개만 뽑아 줘.`;
 
-      $("redTeamPromptBox").textContent = prompt;
+      const fData = window.__latestQuoteData || window.__themeLeaderData || null;
+      const fObj = fData && fData.fundamentals;
+      let finalPrompt = prompt;
+      if (fObj && fObj.ok !== false) {
+        const unit = fObj.unit || (fObj.currency === "USD" ? "백만 USD" : "억원");
+        const period = fObj.period || "최근";
+        const srcLabel = fObj.sourceLabel || "네이버 금융";
+        const opMargin = fObj.operatingMargin !== undefined ? fObj.operatingMargin : fObj.opMargin;
+        const fFlags = getFundamentalRiskFlags(fData);
+        const flagLine = fFlags.length
+          ? fFlags.map(f => `${f.label}(${f.detail})`).join(", ")
+          : "특이 위험 신호 없음";
+        const discs = (Array.isArray(fData.dartDisclosures) && fData.dartDisclosures.length
+          ? fData.dartDisclosures
+          : (Array.isArray(fData.disclosures) ? fData.disclosures : [])
+        ).slice(0, 3).map(d => `${d.date || ""} ${d.title || ""}`.trim()).filter(Boolean).join(" / ");
+
+        finalPrompt += `\n\n[자동 수집된 공식 재무·공시 팩트 — 반드시 이 데이터로 반박·검증해 줘]
+- 기준: ${period} 실적 (${srcLabel})
+- 매출 ${formatFundAmt(fObj.revenue, unit)} / 영업이익 ${formatFundAmt(fObj.operatingProfit, unit)} / 당기순이익 ${formatFundAmt(fObj.netIncome, unit)}
+- PER ${formatFundMetric(fObj.per, "배")} · PBR ${formatFundMetric(fObj.pbr, "배")} · 부채비율 ${formatFundMetric(fObj.debtRatio, "%")} · ROE ${formatFundMetric(fObj.roe, "%")} · 영업이익률 ${formatFundMetric(opMargin, "%")}
+- 자동 위험 신호: ${flagLine}${discs ? `\n- 최근 공시: ${discs}` : ""}`;
+      }
+
+      $("redTeamPromptBox").textContent = finalPrompt;
+      updateRedTeamFundWarnings();
     }
 
     // Brake Checklist
@@ -2230,6 +2496,8 @@
       $("scoreCalm").value = 4;
       $("flagChasing").checked = false;
       $("flagNoStop").checked = false;
+      window.__latestQuoteData = null;
+      window.__themeLeaderData = null;
       clearFundamentalsCard();
       saveState();
       updateAnalyzer();
@@ -2275,6 +2543,170 @@
       if (body) body.innerHTML = "";
       if (dartBadge) dartBadge.textContent = "";
       if (autoNote) autoNote.remove();
+    }
+
+
+    window.__latestQuoteData = null;
+    window.__themeLeaderData = null;
+
+    function getFundamentalRiskFlags(data) {
+      if (!data) return [];
+      const f = data.fundamentals;
+      if (!f || f.ok === false) return [];
+
+      const unit = f.unit || (f.currency === "USD" ? "백만 USD" : "억원");
+      const period = String(f.period || "최근 실적").trim();
+      const titles = getDiscTitlesUnion(data);
+      const warningText = String(data.warning || "");
+      const history = Array.isArray(f.history) ? f.history : [];
+      const flags = [];
+
+      const op = Number(f.operatingProfit);
+      const ni = Number(f.netIncome);
+      const hasOp = f.operatingProfit !== null && f.operatingProfit !== undefined && f.operatingProfit !== "" && Number.isFinite(op);
+      const hasNi = f.netIncome !== null && f.netIncome !== undefined && f.netIncome !== "" && Number.isFinite(ni);
+
+      if ((hasOp && op < 0) || (hasNi && ni < 0)) {
+        const last2 = history.slice(-2);
+        const twoYearLoss = last2.length === 2 && last2.every(h => {
+          const hOp = Number(h && h.operatingProfit);
+          const hNi = Number(h && h.netIncome);
+          return (Number.isFinite(hOp) && hOp < 0) || (Number.isFinite(hNi) && hNi < 0);
+        });
+        flags.push({
+          key: "deficit",
+          label: "적자",
+          detail: `영업이익 ${formatFundAmt(f.operatingProfit, unit)} · 당기순이익 ${formatFundAmt(f.netIncome, unit)} (${period}${twoYearLoss ? " · 2년 연속 적자" : ""})`,
+          penalty: twoYearLoss ? 18 : 12,
+          critical: true
+        });
+      }
+
+      const debt = Number(f.debtRatio);
+      if (f.debtRatio !== null && f.debtRatio !== undefined && f.debtRatio !== "" && Number.isFinite(debt)) {
+        if (debt >= 300) {
+          flags.push({
+            key: "debt_high",
+            label: "부채비율 과다",
+            detail: `부채비율 ${debt.toFixed(2)}% (자기자본 대비 빚 3배 이상)`,
+            penalty: 10,
+            critical: true
+          });
+        } else if (debt >= 200) {
+          flags.push({
+            key: "debt_elevated",
+            label: "부채비율 과다",
+            detail: `부채비율 ${debt.toFixed(2)}% (자기자본 대비 빚 2배 이상)`,
+            penalty: 8,
+            critical: true
+          });
+        } else if (debt >= 150) {
+          flags.push({
+            key: "debt_watch",
+            label: "부채비율 주의",
+            detail: `부채비율 ${debt.toFixed(2)}% (자기자본 대비 1.5배 수준)`,
+            penalty: 4,
+            critical: false
+          });
+        }
+      }
+
+      if (/투자경고/.test(warningText) || titles.some(t => /투자경고/.test(t))) {
+        flags.push({ key: "invest_warning", label: "투자경고", detail: "거래소 투자경고 지정 또는 관련 공시 확인", penalty: 8, critical: true });
+      }
+      if (/관리종목/.test(warningText) || titles.some(t => /관리종목/.test(t))) {
+        flags.push({ key: "admin_issue", label: "관리종목", detail: "관리종목 지정 이력/공시 확인", penalty: 10, critical: true });
+      }
+      if (titles.some(t => /매매거래정지|거래정지/.test(t))) {
+        flags.push({ key: "trading_halt", label: "매매거래정지", detail: "매매거래정지 관련 공시 확인", penalty: 10, critical: true });
+      }
+      if (titles.some(t => /유상증자/.test(t) && !/종속회사/.test(t))) {
+        flags.push({ key: "rights_issue", label: "유상증자 공시", detail: "주주가치 희석 가능성이 있는 유상증자 공시", penalty: 8, critical: true });
+      }
+      if (titles.some(t => /전환사채|신주인수권/.test(t))) {
+        flags.push({ key: "cb_warrant", label: "전환사채(CB)·신주인수권", detail: "잠재 물량 출회 가능성 점검 필요", penalty: 5, critical: false });
+      }
+      if (titles.some(t => /횡령|배임|불성실공시|상장폐지/.test(t))) {
+        flags.push({ key: "severe_crime", label: "횡령·배임·불성실공시", detail: "중대 거버넌스/상장유지 리스크 공시", penalty: 12, critical: true });
+      }
+
+      return flags;
+    }
+
+    function stepUpTick(price, currency = getCurrency()) {
+      const p = Math.max(0, Number(price) || 0);
+      if (currency === "USD") return Math.round((p + 0.01) * 100) / 100;
+      let tick = 1000;
+      if (p < 2000) tick = 1;
+      else if (p < 5000) tick = 5;
+      else if (p < 20000) tick = 10;
+      else if (p < 50000) tick = 50;
+      else if (p < 200000) tick = 100;
+      else if (p < 500000) tick = 500;
+      return Math.round(p / tick) * tick + tick;
+    }
+
+    function findTargetForNetRR(price, stop, targetRR, currency = getCurrency()) {
+      const p = Math.max(0.01, Number(price) || 0.01);
+      const s = Math.max(0.01, Number(stop) || p * 0.93);
+      const rr = Math.max(0.5, Number(targetRR) || 1.5);
+      const c = Math.max(0, Number($("costRate") && $("costRate").value) || 0) / 100;
+
+      const netRisk = Math.max(0.01, (p - s) + p * c * 0.1 + s * c * 0.9);
+      const denom = Math.max(0.1, 1 - c * 0.9);
+      const need = (rr * netRisk + p + p * c * 0.1) / denom;
+
+      let t = roundToTick(need, currency);
+      let guard = 0;
+      while (t < need && guard < 20) {
+        t = stepUpTick(t, currency);
+        guard++;
+      }
+      return Math.max(stepUpTick(p, currency), t);
+    }
+
+    function computeOptimalPlan(price, currency = getCurrency(), fundData = null) {
+      const p = Math.max(0.01, Number(price) || 0.01);
+      const data = fundData || window.__latestQuoteData || window.__themeLeaderData || null;
+      const f = (data && data.fundamentals) || {};
+      const flags = getFundamentalRiskFlags(data);
+      const critical = flags.some(fl => fl.critical);
+
+      const op = Number(f.operatingProfit);
+      const ni = Number(f.netIncome);
+      const roe = Number(f.roe);
+      const opMargin = Number(f.operatingMargin !== undefined ? f.operatingMargin : f.opMargin);
+      const debt = Number(f.debtRatio);
+
+      const strong = !critical && f.ok !== false &&
+        Number.isFinite(op) && op > 0 &&
+        Number.isFinite(ni) && ni > 0 &&
+        ((Number.isFinite(roe) && roe >= 10) || (Number.isFinite(opMargin) && opMargin >= 10)) &&
+        !(Number.isFinite(debt) && debt >= 150);
+
+      const minRR = Number(PROFILE_STATE.minRR) || 1.5;
+      const stopPct = critical ? 5 : (strong ? 8 : 7);
+      const stop = roundToTick(p * (1 - stopPct / 100), currency);
+      const target1 = findTargetForNetRR(p, stop, minRR, currency);
+      const target2 = findTargetForNetRR(p, stop, minRR * (strong ? 1.8 : 1.5), currency);
+
+      return { stopPct, stop, target1, target2, minRR, critical, strong };
+    }
+    window.__computeOptimalPlan = computeOptimalPlan;
+
+    function computeGuideSizing(price, stop, totalCapital) {
+      const p = Math.max(0.01, Number(price) || 0.01);
+      const s = Math.max(0.01, Number(stop) || p * 0.93);
+      const cap = Math.max(0, Number(totalCapital) || 0);
+      const riskAmt = cap * ((Number(PROFILE_STATE.riskPerTrade) || 2) / 100);
+      const perShare = Math.max(0.01, p - s);
+      const sharesByRisk = Math.floor(riskAmt / perShare);
+      const sharesByWeight = Math.floor((cap * ((Number(PROFILE_STATE.maxWeight) || 25) / 100)) / p);
+      const recShares = Math.max(0, Math.min(sharesByRisk, sharesByWeight));
+      const recInvest = recShares * p;
+      const recWeightPct = cap > 0 ? (recInvest / cap) * 100 : 0;
+      const maxLoss = recShares * perShare;
+      return { recShares, recInvest, recWeightPct, maxLoss };
     }
 
     function getDiscTitlesUnion(data) {
@@ -3237,6 +3669,8 @@
     async function loadAlertToInputs(item) {
       if (!item) return;
       clearFundamentalsCard();
+      window.__latestQuoteData = null;
+      window.__themeLeaderData = null;
       const currency = item.currency === "USD" ? "USD" : "KRW";
       $("stockName").value = `${item.name} (${item.code})`;
       $("currencyMode").value = currency;
@@ -3284,6 +3718,164 @@
     }
 
     // Bind events
+
+    let themesDataCache = [];
+
+    function renderThemesList(items) {
+      const listEl = $("themesList");
+      if (!listEl) return;
+      const list = Array.isArray(items) ? items.slice(0, 5) : [];
+      if (!list.length) {
+        listEl.innerHTML = `<div class="col-span-full text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">표시할 테마 데이터가 없습니다.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = list.map((th, tIdx) => {
+        const rate = Number(th.changeRate) || 0;
+        const rateCls = rate > 0 ? "text-rose-600" : rate < 0 ? "text-blue-600" : "text-slate-600";
+        const rank = th.rank || (tIdx + 1);
+        const rising = Number(th.risingCount) || 0;
+        const total = Number(th.totalCount) || 0;
+        const ratio = th.riseRatio !== undefined ? th.riseRatio : (total > 0 ? Math.round((rising / total) * 100) : 0);
+        const bigCap = Array.isArray(th.bigCaps) && th.bigCaps[0] ? th.bigCaps[0] : null;
+        const leaders = Array.isArray(th.leaders) ? th.leaders.slice(0, 3) : [];
+
+        const leadersHtml = leaders.map((ld, lIdx) => {
+          const lPct = Number(ld.changePct) || 0;
+          const lPctCls = lPct > 0 ? "text-rose-600" : lPct < 0 ? "text-blue-600" : "text-slate-600";
+          return `
+            <div class="p-2 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between gap-2 min-w-0">
+              <div class="min-w-0 flex-1 space-y-0.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-bold text-slate-900 break-words">${escFund(ld.name)}</span>
+                  <span class="text-[10px] text-slate-400">${escFund(ld.code || "")}</span>
+                  ${ld.role ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">${escFund(ld.role)}</span>` : ""}
+                </div>
+                <div class="text-[11px] text-slate-600 flex items-center gap-2 flex-wrap">
+                  <span class="font-semibold text-slate-800">${Math.round(Number(ld.price) || 0).toLocaleString("ko-KR")}원</span>
+                  <span class="font-bold ${lPctCls}">${lPct > 0 ? "+" : ""}${lPct.toFixed(2)}%</span>
+                  ${ld.tradingValueText ? `<span class="text-slate-400">${escFund(ld.tradingValueText)}</span>` : ""}
+                </div>
+              </div>
+              <button type="button" class="theme-leader-btn px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-[11px] font-bold whitespace-nowrap shrink-0 transition" data-theme-idx="${tIdx}" data-leader-idx="${lIdx}">
+                원칙 판독
+              </button>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="p-3.5 rounded-xl bg-white border border-slate-200 flex flex-col justify-between gap-2.5 min-w-0">
+            <div class="space-y-1.5 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 text-[10px] font-extrabold shrink-0">${rank}위</span>
+                  <span class="text-sm font-extrabold text-slate-900 truncate">${escFund(th.name || "-")}</span>
+                </div>
+                <span class="text-xs font-extrabold ${rateCls} shrink-0">${rate > 0 ? "+" : ""}${rate.toFixed(2)}%</span>
+              </div>
+              <div class="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span>상승 ${rising} / 전체 ${total} (${ratio}%)</span>
+                ${th.totalTradingValueText ? `<span>· 거래대금 ${escFund(th.totalTradingValueText)}</span>` : ""}
+              </div>
+              ${bigCap ? `<div class="text-[11px] text-slate-600 truncate">대장주: <strong class="text-slate-800">${escFund(bigCap.name)}</strong> (${escFund(bigCap.marketCapText || "")})</div>` : ""}
+            </div>
+            <div class="space-y-1.5">${leadersHtml}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function loadThemes() {
+      const statusEl = $("themesStatus");
+      const btn = $("loadThemesBtn");
+      const updatedEl = $("themesUpdatedAt");
+      if (statusEl) {
+        statusEl.className = "text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2";
+        statusEl.textContent = "오늘의 테마를 불러오고 있습니다…";
+      }
+      if (btn) btn.disabled = true;
+
+      try {
+        const res = await fetch(`${QUOTE_PROXY_URL}?mode=themes&limit=5`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (!data || !data.ok || !Array.isArray(data.items)) {
+          throw new Error("테마 응답 오류");
+        }
+        themesDataCache = data.items.slice(0, 5);
+        renderThemesList(themesDataCache);
+        if (statusEl) {
+          statusEl.className = "text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2";
+          statusEl.textContent = `${data.sourceLabel || "네이버페이 증권 테마 랭킹"} 상위 ${themesDataCache.length}개 테마를 불러왔습니다.`;
+        }
+        if (updatedEl && data.updatedAt) {
+          updatedEl.textContent = `갱신 ${String(data.updatedAt).replace("T", " ").slice(0, 16)}`;
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.className = "text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2";
+          statusEl.textContent = "테마 정보를 불러오지 못했습니다. 잠시 후 [테마 새로고침]을 눌러 주세요.";
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function applyThemeLeaderToAnalyzer(themeIdx, leaderIdx) {
+      const theme = themesDataCache[Number(themeIdx)];
+      const leader = theme && Array.isArray(theme.leaders) ? theme.leaders[Number(leaderIdx)] : null;
+      if (!theme || !leader) return;
+
+      const analyzerTab = document.querySelector('[data-tab="analyzer"]');
+      if (analyzerTab) analyzerTab.click();
+
+      clearFundamentalsCard();
+      window.__latestQuoteData = null;
+
+      const price = Number(leader.price) || 0;
+      const pct = Number(leader.changePct) || 0;
+      const displayName = leader.code ? `${leader.name} (${leader.code})` : leader.name;
+
+      $("stockName").value = displayName;
+      $("currencyMode").value = "KRW";
+      $("positionType").value = "new";
+      $("currentPrice").value = price;
+      $("entryPrice").value = price;
+
+      const fundObj = Object.assign({ ok: true, period: "최근 실적", unit: "억원" }, leader.fundamentals || {});
+      if (fundObj.opMargin !== undefined && fundObj.operatingMargin === undefined) {
+        fundObj.operatingMargin = fundObj.opMargin;
+      }
+      window.__themeLeaderData = {
+        code: leader.code,
+        name: leader.name,
+        warning: "",
+        disclosures: [],
+        dartDisclosures: [],
+        fundamentals: fundObj
+      };
+
+      const plan = computeOptimalPlan(price, "KRW", window.__themeLeaderData);
+      $("targetPrice").value = plan.target1;
+      $("stopPrice").value = plan.stop;
+
+      const quoteBox = $("quoteStatusBox");
+      if (quoteBox) {
+        quoteBox.className = "mt-2 p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-900 leading-relaxed";
+        quoteBox.innerHTML = `<strong>${escFund(displayName)}</strong> · ${escFund(theme.name)} 테마(등락률 ${Number(theme.changeRate || 0).toFixed(2)}%) 주도주 · 현재가 ${Math.round(price).toLocaleString("ko-KR")}원 · 등락률 ${pct > 0 ? "+" : ""}${pct.toFixed(2)}% — 최적 플랜을 적용했습니다. [🔍 시세 불러와서 분석]을 누르면 공식 재무·공시까지 점검합니다.`;
+      }
+
+      showToast(`${theme.name} 주도주 ${leader.name} — 최적 플랜을 적용했습니다.`);
+      updateAnalyzer();
+      updateRedTeamPrompt();
+      saveState();
+
+      if (window.innerWidth < 1024 && $("actionGuideCard")) {
+        $("actionGuideCard").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+
     window.addEventListener("DOMContentLoaded", () => {
       loadSavedState();
       initTabs();
@@ -3394,11 +3986,15 @@
           $("currencyMode").value = currency;
           $("currentPrice").value = price;
 
+          window.__latestQuoteData = data;
+          window.__themeLeaderData = null;
+
           let autoSetMsg = false;
           if (isNew || isDefaultPreset || isFarOff) {
+            const plan = computeOptimalPlan(price, currency, data);
             $("entryPrice").value = price;
-            $("targetPrice").value = roundToTick(price * 1.15, currency);
-            $("stopPrice").value = roundToTick(price * 0.93, currency);
+            $("targetPrice").value = plan.target1;
+            $("stopPrice").value = plan.stop;
             autoSetMsg = true;
           }
 
@@ -3425,13 +4021,13 @@
           saveState();
 
           if (autoSetMsg) {
-            showToast("초기 목표가(+15%)·손절가(-7%)를 현재가 기준으로 자동 설정했습니다. 직접 수정할 수 있습니다.");
+            showToast("최적 목표가·손절가를 현재가 기준으로 자동 설정했습니다. 직접 수정할 수 있습니다.");
           } else {
             showToast(`${displayName} 시세를 반영했습니다.`);
           }
 
-          if (window.innerWidth < 1024 && $("verdictCard")) {
-            $("verdictCard").scrollIntoView({ behavior: "smooth", block: "start" });
+          if (window.innerWidth < 1024 && $("actionGuideCard")) {
+            $("actionGuideCard").scrollIntoView({ behavior: "smooth", block: "start" });
           }
         } catch (err) {
           const netMsg = "시세를 불러오지 못했습니다. 인터넷 연결을 확인하거나 현재가·목표가·손절가를 직접 입력해 주세요.";
@@ -3463,9 +4059,12 @@
       function applyMoverToAnalyzer(m) {
         if (!m) return;
         clearFundamentalsCard();
+        window.__latestQuoteData = null;
+        window.__themeLeaderData = null;
         const price = Number(m.price) || 0;
         const pct = Number(m.changePct) || 0;
         const displayName = m.code ? `${m.name} (${m.code})` : m.name;
+        const plan = computeOptimalPlan(price, "KRW", null);
 
         document.querySelector('[data-tab="analyzer"]').click();
         $("stockName").value = displayName;
@@ -3473,8 +4072,8 @@
         $("positionType").value = "new";
         $("currentPrice").value = price;
         $("entryPrice").value = price;
-        $("targetPrice").value = roundToTick(price * 1.15, "KRW");
-        $("stopPrice").value = roundToTick(price * 0.93, "KRW");
+        $("targetPrice").value = plan.target1;
+        $("stopPrice").value = plan.stop;
 
         if (pct >= 15) {
           $("flagChasing").checked = true;
@@ -3483,15 +4082,15 @@
           showToast(warnMsg);
         } else {
           $("flagChasing").checked = false;
-          setQuoteStatus(`<strong>${displayName}</strong> · ${m.market || ""} · ${Math.round(price).toLocaleString("ko-KR")}원 (<span class="text-rose-600 font-bold">${pct > 0 ? "+" : ""}${pct.toFixed(2)}%</span>) · 초기 목표가(+15%)·손절가(-7%) 자동 설정`, "info");
-          showToast(`${displayName} 판독 준비 완료 (목표가 +15%, 손절가 -7%)`);
+          setQuoteStatus(`<strong>${displayName}</strong> · ${m.market || ""} · ${Math.round(price).toLocaleString("ko-KR")}원 (<span class="text-rose-600 font-bold">${pct > 0 ? "+" : ""}${pct.toFixed(2)}%</span>) · 최적 목표가·손절가 자동 설정`, "info");
+          showToast(`${displayName} 판독 준비 완료 (최적 목표가·손절가 자동 설정)`);
         }
 
         updateAnalyzer();
         updateRedTeamPrompt();
         saveState();
-        if (window.innerWidth < 1024 && $("verdictCard")) {
-          $("verdictCard").scrollIntoView({ behavior: "smooth", block: "start" });
+        if (window.innerWidth < 1024 && $("actionGuideCard")) {
+          $("actionGuideCard").scrollIntoView({ behavior: "smooth", block: "start" });
         }
       }
 
@@ -3938,6 +4537,47 @@
           removePriceAlert(item);
         }
       });
+      if ($("loadThemesBtn")) {
+        $("loadThemesBtn").addEventListener("click", loadThemes);
+      }
+      if ($("themesList")) {
+        $("themesList").addEventListener("click", (e) => {
+          const btn = e.target.closest(".theme-leader-btn");
+          if (!btn) return;
+          applyThemeLeaderToAnalyzer(btn.dataset.themeIdx, btn.dataset.leaderIdx);
+        });
+      }
+      if ($("applyPlanBtn")) {
+        $("applyPlanBtn").addEventListener("click", () => {
+          const plan = window.__guideRecommendedPlan;
+          if (!plan) return;
+          $("targetPrice").value = plan.target1;
+          $("stopPrice").value = plan.stop;
+          updateAnalyzer();
+          saveState();
+          showToast("1차 추천 목표가·손절가를 적용했습니다.");
+        });
+      }
+      if ($("applyGuideSharesBtn")) {
+        $("applyGuideSharesBtn").addEventListener("click", () => {
+          const rec = window.__guideRecommendedShares ?? window.__recommendedShares ?? 0;
+          if (rec <= 0) {
+            showToast("손절가를 현재가보다 낮게 입력한 뒤 적용해 주세요.");
+            return;
+          }
+          $("shares").value = rec;
+          updateAnalyzer();
+          saveState();
+          showToast(`권장 수량 ${rec.toLocaleString("ko-KR")}주를 적용했습니다.`);
+        });
+      }
+      if ($("guideToRedTeamBtn")) {
+        $("guideToRedTeamBtn").addEventListener("click", () => {
+          const rtTab = document.querySelector('[data-tab="redteam"]');
+          if (rtTab) rtTab.click();
+        });
+      }
+      loadThemes();
       loadAlerts(false);
     });
   </script>
