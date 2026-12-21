@@ -154,6 +154,31 @@
         <p class="text-[11px] text-slate-400">네이버페이 증권 테마 랭킹(일간 상승률 상위) 기준 · 투자 자문이 아닌 참고용</p>
       </div>
 
+      <!-- [추가 3] 🔮 내일장 유망주 포착 (정예 TOP 5) + 🌐 오늘 시장 온도 -->
+      <div id="tomorrowCard" class="card p-4 sm:p-5 space-y-3.5 border-l-4 border-l-indigo-500">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div class="min-w-0">
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
+              🔮 내일장 유망주 포착 <span class="text-[11px] sm:text-xs font-bold text-indigo-700">정예 TOP 5</span>
+            </h2>
+            <p class="text-xs text-slate-600 mt-0.5">오늘 급등주 추격 제외 · 차트·수급·뉴스/공시·기업정보 기반 내일장 유망주</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 flex-wrap">
+            <span id="tomorrowUpdatedAt" class="text-[11px] text-slate-400 whitespace-nowrap"></span>
+            <button type="button" id="loadTomorrowBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">
+              🔮 내일장 유망주 불러오기
+            </button>
+          </div>
+        </div>
+        <div id="tomorrowMarketBanner" class="hidden rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs text-sky-900 space-y-1.5"></div>
+        <div id="tomorrowStatus" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+          버튼을 누르면 오늘 시장 온도와 차트·수급·뉴스·공시·기업정보를 종합해 내일장 유망주 5종목을 분석합니다.
+        </div>
+        <div id="tomorrowChaseWarn" class="hidden text-[11px] rounded-lg px-3 py-2 bg-amber-50 border border-amber-200 text-amber-900 leading-relaxed break-words"></div>
+        <div id="tomorrowList" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+        <p id="tomorrowHonestNote" class="text-[11px] text-slate-400 leading-relaxed">100% 예측이 아닌 오늘 장 강도·테마 순환·수급·차트·뉴스·공시·기업정보 기반 유망 후보입니다 (투자 자문 아님).</p>
+      </div>
+
       <!-- [추가 2] 한눈에 보는 실전 결론 카드 -->
       <div id="actionGuideCard" class="card p-4 sm:p-5 space-y-3.5 border-l-4 border-l-emerald-500 bg-gradient-to-br from-white to-slate-50/70">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -162,6 +187,11 @@
             <span id="guideVerdictBadge" class="px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-emerald-100 text-emerald-800 whitespace-nowrap">매수 가능 · 분할 진입</span>
           </div>
           <span id="guideScore" class="text-sm font-extrabold text-slate-900 whitespace-nowrap">원칙 점수 78점</span>
+        </div>
+        <div id="guideStockLine" class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <span id="guideStockName" class="text-base sm:text-lg font-extrabold text-slate-900 break-words">-</span>
+          <span id="guideStockPrice" class="text-base sm:text-lg font-extrabold text-slate-900 whitespace-nowrap">-</span>
+          <span id="guideStockChange" class="text-sm sm:text-base font-extrabold text-slate-500 whitespace-nowrap">-</span>
         </div>
         <p id="guideActionLine" class="text-sm font-semibold text-slate-800 leading-relaxed">
           종목을 선택하거나 [🔍 시세 불러와서 분석]을 누르면 최적 진입·익절·손절 플랜이 여기에 요약됩니다.
@@ -207,6 +237,9 @@
           </button>
           <button type="button" id="guideToRedTeamBtn" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold whitespace-nowrap shrink-0 transition">
             레드팀 점검 →
+          </button>
+          <button type="button" id="guideToAlertBtn" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">
+            🔔 알림 등록
           </button>
         </div>
         <p class="term-help text-[11px] text-slate-500" title="손익비 = 잃을 돈 1원당 벌 수 있는 돈입니다 (1:1.5면 1원 걸고 1.5원 번다)">손익비 = 잃을 돈 1원당 벌 수 있는 돈입니다 (1:1.5면 1원 걸고 1.5원 번다)</p>
@@ -2113,7 +2146,7 @@
 
       if (flags.length) {
         box.className = "p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 leading-relaxed space-y-1";
-        box.innerHTML = `<div class="font-extrabold">자동 재무·공시 경고: ${escFund(flags.map(fl => `${fl.label}(${fl.detail})`).join(" · "))}</div><div class="text-[11px] text-rose-800">${escFund(perfLine)}</div>`;
+        box.innerHTML = `<div class="font-extrabold">자동 재무·공시 경고: ${escFund(flags.map(fl => `${fl.label} — ${fl.detail}`).join(" · "))}</div><div class="text-[11px] text-rose-800">${escFund(perfLine)}</div>`;
       } else {
         box.className = "p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 leading-relaxed space-y-1";
         box.innerHTML = `<div class="font-bold">자동 재무·공시 경고 없음 (특이 위험 신호 미탐지)</div><div class="text-[11px] text-emerald-800">${escFund(perfLine)}</div>`;
@@ -2176,17 +2209,71 @@
       $("guideVerdictBadge").className = gCls;
       $("guideVerdictBadge").textContent = gBadge;
       $("guideScore").textContent = `원칙 점수 ${score}점`;
+
+      const isHoldVerdict = /관망|보류/.test(gBadge);
+      const guideQuoteData = window.__latestQuoteData || window.__themeLeaderData || null;
+      const guideChgPct = (guideQuoteData && Number.isFinite(Number(guideQuoteData.changePct))) ? Number(guideQuoteData.changePct) : null;
+      const gStockNameEl = $("guideStockName");
+      const gStockPriceEl = $("guideStockPrice");
+      const gStockChangeEl = $("guideStockChange");
+      if (gStockNameEl) gStockNameEl.textContent = ($("stockName").value || "입력 종목").trim();
+      if (gStockPriceEl) gStockPriceEl.textContent = `현재가 ${fmtMoney(current, currency)}`;
+      if (gStockChangeEl) {
+        if (guideChgPct === null) {
+          gStockChangeEl.textContent = "등락률 -";
+          gStockChangeEl.className = "text-sm sm:text-base font-extrabold text-slate-500 whitespace-nowrap";
+        } else {
+          const chgSign = guideChgPct > 0 ? "+" : "";
+          const chgColor = guideChgPct > 0 ? "text-rose-600" : (guideChgPct < 0 ? "text-blue-600" : "text-slate-600");
+          gStockChangeEl.textContent = `${chgSign}${guideChgPct.toFixed(2)}%`;
+          gStockChangeEl.className = `text-sm sm:text-base font-extrabold ${chgColor} whitespace-nowrap`;
+        }
+      }
+
       $("guideActionLine").textContent = gAction;
       $("guideTarget1").textContent = `${fmtMoney(target1, currency)} (${t1Pct >= 0 ? "+" : ""}${t1Pct.toFixed(1)}%)`;
       $("guideTarget2").textContent = `${fmtMoney(target2, currency)} (${t2Pct >= 0 ? "+" : ""}${t2Pct.toFixed(1)}%)`;
       $("guideStop").textContent = `${fmtMoney(stop, currency)} (${sPct.toFixed(1)}%)`;
       $("guideRR").textContent = rrRatio > 0 ? `1:${rrRatio.toFixed(2)}` : "-";
-      $("guideInvest").textContent = `${fmtMoney(sizing.recInvest, currency)} · ${sizing.recShares.toLocaleString("ko-KR")}주 (${sizing.recWeightPct.toFixed(1)}%)`;
-      $("guideMaxLoss").textContent = `-${fmtMoney(sizing.maxLoss, currency)} · -${lossPctOfCap.toFixed(2)}%`;
+
+      window.__guideIsHold = isHoldVerdict;
+      window.__guideRecommendedShares = isHoldVerdict ? 0 : sizing.recShares;
+      const guideInvestEl = $("guideInvest");
+      const guideMaxLossEl = $("guideMaxLoss");
+      const guideSharesBtn = $("applyGuideSharesBtn");
+      if (isHoldVerdict) {
+        if (guideInvestEl) {
+          guideInvestEl.textContent = gBadge.indexOf("관망") >= 0 ? "관망 권장 (눌림 대기 · 0원 · 0주)" : "진입 보류 (0원 · 0주)";
+          guideInvestEl.className = "text-xs font-extrabold text-slate-600 mt-0.5 break-words";
+        }
+        if (guideMaxLossEl) {
+          guideMaxLossEl.textContent = "0원 · 미진입";
+          guideMaxLossEl.className = "text-xs font-extrabold text-slate-500 mt-0.5 break-words";
+        }
+        if (guideSharesBtn) {
+          guideSharesBtn.disabled = true;
+          guideSharesBtn.textContent = "관망·보류 중";
+          guideSharesBtn.classList.add("opacity-50", "cursor-not-allowed");
+        }
+      } else {
+        if (guideInvestEl) {
+          guideInvestEl.textContent = `${fmtMoney(sizing.recInvest, currency)} · ${sizing.recShares.toLocaleString("ko-KR")}주 (${sizing.recWeightPct.toFixed(1)}%)`;
+          guideInvestEl.className = "text-xs font-extrabold text-slate-900 mt-0.5 break-words";
+        }
+        if (guideMaxLossEl) {
+          guideMaxLossEl.textContent = `-${fmtMoney(sizing.maxLoss, currency)} · -${lossPctOfCap.toFixed(2)}%`;
+          guideMaxLossEl.className = "text-xs font-extrabold text-rose-600 mt-0.5 break-words";
+        }
+        if (guideSharesBtn) {
+          guideSharesBtn.disabled = false;
+          guideSharesBtn.textContent = "권장 수량 적용";
+          guideSharesBtn.classList.remove("opacity-50", "cursor-not-allowed");
+        }
+      }
 
       const flags = getFundamentalRiskFlags(data);
       $("guideRiskLine").textContent = flags.length
-        ? `재무·공시 주의: ${flags.map(fl => `${fl.label}(${fl.detail})`).join(" · ")}`
+        ? `재무·공시 주의: ${flags.map(fl => `${fl.label}: ${fl.detail}`).join(" · ")}`
         : (data && data.fundamentals && data.fundamentals.ok
             ? `재무·공시 양호 · 최종 판정: ${badgeText}`
             : "재무·공시 자동 점검 대기 중 — [🔍 시세 불러와서 분석]으로 공식 재무·공시를 점검하세요.");
@@ -3855,6 +3942,7 @@
       window.__themeLeaderData = {
         code: leader.code,
         name: leader.name,
+        changePct: Number(leader.changePct) || 0,
         warning: "",
         disclosures: [],
         dartDisclosures: [],
@@ -4565,6 +4653,10 @@
       }
       if ($("applyGuideSharesBtn")) {
         $("applyGuideSharesBtn").addEventListener("click", () => {
+          if (window.__guideIsHold) {
+            showToast("관망·보류 판정 종목입니다. 진입 보류 상태에서는 권장 수량을 적용하지 않습니다.");
+            return;
+          }
           const rec = window.__guideRecommendedShares ?? window.__recommendedShares ?? 0;
           if (rec <= 0) {
             showToast("손절가를 현재가보다 낮게 입력한 뒤 적용해 주세요.");
@@ -4582,9 +4674,280 @@
           if (rtTab) rtTab.click();
         });
       }
+      if ($("guideToAlertBtn")) {
+        $("guideToAlertBtn").addEventListener("click", () => {
+          if (typeof addPriceAlert === "function") addPriceAlert();
+        });
+      }
       loadThemes();
       loadAlerts(false);
     });
+  </script>
+
+  <script>
+  (() => {
+    let tomorrowDataCache = [];
+    const TOMORROW_PROXY_URL = "https://script.google.com/macros/s/AKfycbwAZjNrGy9eXpMUyEj2HDpa4pAynKlzab_Bb9_YJ0sr4D0OE4XW-Y8bEQn3wRLMZuK-/exec";
+
+    function escTomorrow(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function renderTomorrowMarket(market) {
+      const banner = $("tomorrowMarketBanner");
+      if (!banner) return;
+      if (!market) {
+        banner.classList.add("hidden");
+        banner.innerHTML = "";
+        return;
+      }
+
+      const tone = market.tone || "neutral";
+      const temp = Number.isFinite(Number(market.temperature)) ? Number(market.temperature) : null;
+      const toneLabel = tone === "bullish" ? "우호적" : (tone === "caution" ? "주의" : "중립");
+      const badgeCls = tone === "bullish"
+        ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+        : (tone === "caution" ? "bg-rose-100 text-rose-800 border-rose-200" : "bg-amber-100 text-amber-800 border-amber-200");
+      const badgeText = temp !== null ? `${toneLabel} · ${temp}/100` : toneLabel;
+
+      const idxKeys = ["kospi", "kosdaq", "usdKrw", "nasdaq", "sp500"];
+      const chipsHtml = idxKeys.map(k => {
+        const idx = market[k];
+        if (!idx) return "";
+        const pct = Number(idx.changePct);
+        const hasPct = Number.isFinite(pct);
+        const sign = hasPct && pct > 0 ? "+" : "";
+        const colorCls = !hasPct || pct === 0 ? "text-slate-600" : (pct > 0 ? "text-rose-600" : "text-blue-600");
+        const valText = idx.valueText || (Number.isFinite(Number(idx.value)) ? Number(idx.value).toLocaleString("ko-KR") : "");
+        return `<span class="inline-flex items-center gap-1 bg-white border border-sky-200 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-slate-800 whitespace-nowrap">${escTomorrow(idx.name)} ${escTomorrow(valText)} <span class="${colorCls} font-bold">${hasPct ? `${sign}${pct.toFixed(2)}%` : "-"}</span></span>`;
+      }).filter(Boolean).join("");
+
+      banner.innerHTML = `
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="font-bold text-sky-950">🌐 오늘 시장 온도</span>
+          <span class="px-2 py-0.5 rounded-full border text-[11px] font-bold whitespace-nowrap ${badgeCls}">${escTomorrow(badgeText)}</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">${chipsHtml}</div>
+        <div class="text-[11px] text-sky-800 break-words">${escTomorrow(market.comment || market.headline || "")}</div>
+      `;
+      banner.classList.remove("hidden");
+    }
+
+    function renderTomorrowList(data) {
+      const listEl = $("tomorrowList");
+      const chaseEl = $("tomorrowChaseWarn");
+      const noteEl = $("tomorrowHonestNote");
+      if (!listEl) return;
+
+      const items = (data && Array.isArray(data.items)) ? data.items : [];
+      if (!items.length) {
+        listEl.innerHTML = `<div class="lg:col-span-2 rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 text-center">조건(+1%~+11.99%)에 맞는 후보가 없습니다.</div>`;
+      } else {
+        listEl.innerHTML = items.map((item, i) => {
+          const pct = Number(item.changePct) || 0;
+          const pctSign = pct > 0 ? "+" : "";
+          const pctCls = pct > 0 ? "text-rose-600" : (pct < 0 ? "text-blue-600" : "text-slate-600");
+          const typeStr = String(item.type || "급등 초입주");
+          const typeCls = typeStr.includes("대장주 연속")
+            ? "bg-rose-100 text-rose-800"
+            : (typeStr.includes("대장주 눌림") ? "bg-amber-100 text-amber-800" : (typeStr.includes("2등주") ? "bg-indigo-100 text-indigo-800" : "bg-slate-100 text-slate-700"));
+
+          const tagsHtml = (Array.isArray(item.tags) ? item.tags : []).map(tag => {
+            const t = String(tag || "");
+            const cls = t.includes("악재")
+              ? "bg-rose-50 text-rose-700 border-rose-200"
+              : (t.includes("호재") ? "bg-emerald-50 text-emerald-700 border-emerald-200" : (t.includes("초대형") ? "bg-slate-100 text-slate-700 border-slate-200" : "bg-indigo-50 text-indigo-800 border-indigo-100"));
+            return `<span class="px-1.5 py-0.5 rounded-full border text-[10px] font-semibold whitespace-nowrap ${cls}">${escTomorrow(t)}</span>`;
+          }).join("");
+
+          const sc = item.scores || {};
+          const scoresLine = (sc.intraday && sc.theme && sc.supply && sc.chart && sc.newsDisclosure && sc.company)
+            ? `장강도 ${sc.intraday.score}/${sc.intraday.max} · 테마 ${sc.theme.score}/${sc.theme.max} · 수급 ${sc.supply.score}/${sc.supply.max} · 차트 ${sc.chart.score}/${sc.chart.max} · 뉴스·공시 ${sc.newsDisclosure.score}/${sc.newsDisclosure.max} · 기업 ${sc.company.score}/${sc.company.max}`
+            : "";
+
+          const newsLinkHtml = item.newsUrl
+            ? ` <a href="${escTomorrow(item.newsUrl)}" target="_blank" rel="noopener" class="underline text-indigo-700 whitespace-nowrap">기사 보기 ↗</a>`
+            : "";
+
+          return `
+            <div class="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0 space-y-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[11px] font-extrabold whitespace-nowrap">${i + 1}위</span>
+                    <span class="text-sm font-extrabold text-slate-900 break-words">${escTomorrow(item.name)}</span>
+                    <span class="text-[11px] text-slate-500 whitespace-nowrap">${escTomorrow(item.code)}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold whitespace-nowrap">${escTomorrow(item.market || "")}</span>
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap ${typeCls}">${escTomorrow(typeStr)}</span>
+                  </div>
+                  <div class="flex items-center gap-2 flex-wrap text-xs text-slate-600">
+                    <span class="font-extrabold text-slate-900 whitespace-nowrap">${Math.round(Number(item.price) || 0).toLocaleString("ko-KR")}원</span>
+                    <span class="font-bold whitespace-nowrap ${pctCls}">${pctSign}${pct.toFixed(2)}%</span>
+                    <span class="whitespace-nowrap">거래대금 ${escTomorrow(item.tradingValueText || "-")}</span>
+                    <span class="whitespace-nowrap">시총 ${escTomorrow(item.marketCapText || "-")}</span>
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="text-base font-extrabold text-indigo-700 whitespace-nowrap">${Number(item.score) || 0}점</div>
+                  <div class="text-[10px] text-slate-400 whitespace-nowrap">${escTomorrow(item.capClass || "")}</div>
+                </div>
+              </div>
+
+              <div class="text-[11px] font-semibold text-slate-800 bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-1.5 break-words">💡 ${escTomorrow(item.reason || "")}</div>
+              <div class="flex flex-wrap gap-1">${tagsHtml}</div>
+
+              <div class="space-y-1 text-[11px] leading-relaxed">
+                <div class="flex gap-1.5"><span class="w-[72px] shrink-0 font-bold text-indigo-700">📈 차트·위치</span><span class="text-slate-700 break-words min-w-0">${escTomorrow(item.chartSummary || "-")}</span></div>
+                <div class="flex gap-1.5"><span class="w-[72px] shrink-0 font-bold text-indigo-700">💰 수급</span><span class="text-slate-700 break-words min-w-0">${escTomorrow(item.supplySummary || "-")}</span></div>
+                <div class="flex gap-1.5"><span class="w-[72px] shrink-0 font-bold text-indigo-700">📰 뉴스·공시</span><span class="text-slate-700 break-words min-w-0">${escTomorrow(item.newsDisclosureSummary || "-")}${newsLinkHtml}</span></div>
+                <div class="flex gap-1.5"><span class="w-[72px] shrink-0 font-bold text-indigo-700">🏢 기업정보</span><span class="text-slate-700 break-words min-w-0">${escTomorrow(item.companySummary || "-")}</span></div>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 flex-wrap">
+                <span class="text-[10px] text-slate-500 break-words min-w-0">${escTomorrow(scoresLine)}</span>
+                <button type="button" class="tomorrow-analyze-btn px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-xs font-bold whitespace-nowrap shrink-0 transition" data-tomorrow-idx="${i}">원칙 판독</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      if (chaseEl) {
+        const chaseList = (data && Array.isArray(data.excludedChase)) ? data.excludedChase : [];
+        const chaseCount = Number(data && data.excludedChaseCount) || chaseList.length;
+        if (chaseCount > 0 || chaseList.length > 0) {
+          const shown = chaseList.slice(0, 5).map(x => `${escTomorrow(x.name)}(+${Number(x.changePct || 0).toFixed(2)}%)`);
+          const extra = chaseCount > shown.length ? ` 외 ${chaseCount - shown.length}종목` : "";
+          chaseEl.innerHTML = `⚠️ 오늘 +12% 이상 급등 ${chaseCount}종목은 추격매수 제외: ${shown.join(", ")}${extra}`;
+          chaseEl.classList.remove("hidden");
+        } else {
+          chaseEl.classList.add("hidden");
+          chaseEl.textContent = "";
+        }
+      }
+
+      if (noteEl && data && data.honestNote) {
+        noteEl.textContent = data.honestNote;
+      }
+    }
+
+    async function loadTomorrow() {
+      const btn = $("loadTomorrowBtn");
+      const statusEl = $("tomorrowStatus");
+      const updatedEl = $("tomorrowUpdatedAt");
+      if (btn) { btn.disabled = true; btn.textContent = "분석 중…"; }
+      if (statusEl) {
+        statusEl.className = "text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2";
+        statusEl.textContent = "오늘 시장 온도와 테마·차트·수급·뉴스·공시·기업정보를 종합 분석하고 있습니다… (약 20~40초)";
+      }
+
+      try {
+        const res = await fetch(`${TOMORROW_PROXY_URL}?mode=tomorrow&limit=5`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (!data || !data.ok || !Array.isArray(data.items)) {
+          throw new Error((data && data.error) || "유효하지 않은 응답");
+        }
+        tomorrowDataCache = data.items.slice(0, 5);
+        renderTomorrowMarket(data.market);
+        renderTomorrowList(data);
+
+        if (statusEl) {
+          const candText = (data.stats && data.stats.candidateCount) ? ` (후보 ${data.stats.candidateCount}종목 중)` : "";
+          statusEl.className = "text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 font-semibold";
+          statusEl.textContent = `오늘 시장 온도와 종합 100점 기준 상위 ${tomorrowDataCache.length}종목을 선별했습니다.${candText}`;
+        }
+        if (updatedEl) {
+          updatedEl.textContent = data.generatedAtKst || (data.updatedAt ? `갱신 ${data.updatedAt}` : "");
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.className = "text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 font-semibold";
+          statusEl.textContent = "내일장 유망주를 불러오지 못했습니다. 잠시 후 [🔮 내일장 유망주 불러오기]를 다시 눌러 주세요.";
+        }
+        if (typeof showToast === "function") showToast("내일장 유망주 조회에 실패했습니다.");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "🔮 내일장 유망주 불러오기"; }
+      }
+    }
+
+    function applyTomorrowToAnalyzer(item) {
+      if (!item) return;
+      const tabBtn = document.querySelector('[data-tab="analyzer"]');
+      if (tabBtn) tabBtn.click();
+
+      if (typeof clearFundamentalsCard === "function") clearFundamentalsCard();
+      window.__latestQuoteData = null;
+
+      const price = Number(item.price) || 0;
+      const pct = Number(item.changePct) || 0;
+      const displayName = item.code ? `${item.name} (${item.code})` : item.name;
+
+      const srcFund = item.fundamentals || {};
+      const fundObj = Object.assign({ ok: true, period: srcFund.period || "최근 실적", unit: "억원" }, srcFund);
+      if (fundObj.operatingMargin == null && srcFund.opMargin != null) {
+        fundObj.operatingMargin = srcFund.opMargin;
+      }
+
+      window.__themeLeaderData = {
+        code: item.code,
+        name: item.name,
+        changePct: pct,
+        warning: "",
+        disclosures: item.disclosures || [],
+        dartDisclosures: [],
+        fundamentals: fundObj
+      };
+
+      const plan = (typeof computeOptimalPlan === "function")
+        ? computeOptimalPlan(price, "KRW", window.__themeLeaderData)
+        : { target1: Math.round(price * 1.15), stop: Math.round(price * 0.93) };
+
+      $("stockName").value = displayName;
+      $("currencyMode").value = "KRW";
+      $("positionType").value = "new";
+      $("currentPrice").value = price;
+      $("entryPrice").value = price;
+      $("targetPrice").value = plan.target1;
+      $("stopPrice").value = plan.stop;
+      if ($("flagChasing")) $("flagChasing").checked = pct >= 15;
+
+      const qBox = $("quoteStatusBox");
+      if (qBox) {
+        qBox.className = "mt-2 p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-900 leading-relaxed";
+        qBox.innerHTML = `<strong>${escTomorrow(displayName)}</strong> · ${escTomorrow(item.market || "")} · ${Math.round(price).toLocaleString("ko-KR")}원 (<span class="font-bold text-rose-600">${pct > 0 ? "+" : ""}${pct.toFixed(2)}%</span>) · ${escTomorrow(item.type || "")} · 종합 ${Number(item.score) || 0}점 — 최적 목표가·손절가를 적용했습니다. [🔍 시세 불러와서 분석]을 누르면 공식 재무·공시까지 점검합니다.`;
+      }
+
+      if (typeof showToast === "function") showToast(`${displayName} 내일장 유망 후보 — 원칙 판독 준비 완료`);
+      if (typeof updateAnalyzer === "function") updateAnalyzer();
+      if (typeof updateRedTeamPrompt === "function") updateRedTeamPrompt();
+      if (typeof saveState === "function") saveState();
+
+      const guideCard = $("actionGuideCard");
+      if (window.innerWidth < 1024 && guideCard) {
+        guideCard.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+
+    if ($("loadTomorrowBtn")) {
+      $("loadTomorrowBtn").addEventListener("click", loadTomorrow);
+    }
+    if ($("tomorrowList")) {
+      $("tomorrowList").addEventListener("click", (e) => {
+        const btn = e.target.closest(".tomorrow-analyze-btn");
+        if (!btn) return;
+        const idx = Number(btn.getAttribute("data-tomorrow-idx"));
+        if (Number.isInteger(idx) && tomorrowDataCache[idx]) {
+          applyTomorrowToAnalyzer(tomorrowDataCache[idx]);
+        }
+      });
+    }
+  })();
   </script>
 </body>
 </html>
