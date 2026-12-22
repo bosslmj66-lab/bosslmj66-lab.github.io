@@ -1,0 +1,26 @@
+{
+  "name": "우리수산 양벌리",
+  "short_name": "우리수산",
+  "description": "경기도 광주 양벌리 노포 횟집 우리수산 — 전화주문·홀·포장·배달",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0b4f7d",
+  "background_color": "#eef5fa",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
