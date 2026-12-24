@@ -694,7 +694,16 @@
           버튼을 누르면 오늘 시장 온도와 차트·수급·뉴스·공시·기업정보를 종합해 내일장 유망주 5종목을 분석합니다.
         </div>
         <div id="tomorrowChaseWarn" class="hidden text-[11px] rounded-lg px-3 py-2 bg-amber-50 border border-amber-200 text-amber-900 leading-relaxed break-words"></div>
+        <div id="tomorrowFilterSummary" class="hidden text-[11px] rounded-lg px-3 py-2 bg-indigo-50 border border-indigo-200 text-indigo-900 leading-relaxed"></div>
         <div id="tomorrowList" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+        <div id="tomorrowPerfPanel" class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="text-xs font-extrabold text-slate-900">📒 TOP 5 성과 기록 (검증용)</div>
+            <span class="text-[10px] text-slate-400">이 브라우저에만 저장 · 불러올 때 자동 기록</span>
+          </div>
+          <div id="tomorrowPerfSummary" class="text-[11px] text-slate-700 leading-relaxed">아직 기록이 없습니다. [내일장 유망주 불러오기]를 누르면 그날 TOP 5가 자동 저장되고, 다음 날 시가·고가·저가·종가를 입력해 실제 성과를 집계할 수 있습니다.</div>
+          <div id="tomorrowPerfList" class="space-y-2"></div>
+        </div>
         <p id="tomorrowHonestNote" class="text-[11px] text-slate-400 leading-relaxed">100% 예측이 아닌 오늘 장 강도·테마 순환·수급·차트·뉴스·공시·기업정보 기반 유망 후보입니다 (투자 자문 아님).</p>
       </div>
 
@@ -5836,6 +5845,162 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         .replace(/'/g, "&#39;");
     }
 
+    // [v16] 유동성·테마 분산 필터 + ATR 계획 + 성과 기록 (화면 쪽 보완)
+    const TOMORROW_MIN_TRADING_VALUE = 3000000000; // 30억원
+    const TOMORROW_THEME_MAX = 2;
+    const TOMORROW_PERF_KEY = "ai_stock_tomorrow_top5_perf_v1";
+    const TOMORROW_ATR_CACHE_KEY = "ai_stock_tomorrow_atr_cache_v1";
+
+    function tomorrowTradingValue(item) {
+      const n = Number(item && item.tradingValue);
+      if (Number.isFinite(n) && n > 0) return n;
+      const t = String((item && item.tradingValueText) || "").replace(/,/g, "");
+      const m = t.match(/([0-9.]+)\s*(조원|억원|만원|원)/);
+      if (!m) return 0;
+      const mult = m[2] === "조원" ? 1e12 : (m[2] === "억원" ? 1e8 : (m[2] === "만원" ? 1e4 : 1));
+      return Number(m[1]) * mult;
+    }
+    function tomorrowThemeName(item) {
+      return String((item && item.theme && item.theme.name) || "테마 미표시");
+    }
+    function annotateTomorrowItems(items) {
+      const counts = {};
+      return items.map(item => {
+        const theme = tomorrowThemeName(item);
+        counts[theme] = (counts[theme] || 0) + 1;
+        const tv = tomorrowTradingValue(item);
+        const lowLiquidity = !(tv >= TOMORROW_MIN_TRADING_VALUE);
+        const themeOver = counts[theme] > TOMORROW_THEME_MAX;
+        return Object.assign({}, item, {
+          _themeName: theme, _themeOrder: counts[theme], _tradingValueNum: tv,
+          _lowLiquidity: lowLiquidity, _themeOver: themeOver,
+          _practical: !lowLiquidity && !themeOver
+        });
+      });
+    }
+    function fmtWon(v) { return Math.round(Number(v) || 0).toLocaleString("ko-KR") + "원"; }
+    function fmtPct(v) { const n = Number(v) || 0; return (n >= 0 ? "+" : "") + n.toFixed(1) + "%"; }
+
+    // ATR(14) 우선, 없으면 당일 고저폭 간이값으로 계획 산출
+    function tomorrowPlanHtml(item, atr, atrLabel) {
+      const price = Number(item.price) || 0;
+      if (!price) return "";
+      const pd = item.priceData || {};
+      const dayRange = Math.max(0, (Number(pd.high) || 0) - (Number(pd.low) || 0));
+      const atrVal = (atr && atr > 0) ? atr : Math.max(dayRange, price * 0.02);
+      const label = (atr && atr > 0) ? (atrLabel || "ATR14") : "간이 ATR(당일 고저폭)";
+      // 손절폭: 1.5×ATR, 단 4%~10%로 제한해 과도한 좁음/넓음 방지
+      const stopDist = Math.min(price * 0.10, Math.max(price * 0.04, 1.5 * atrVal));
+      const stop = price - stopDist;
+      const risk = price - stop;
+      const t1 = price + 1.5 * risk, t2 = price + 2.4 * risk, t3 = price + 3.5 * risk;
+      const ma5 = Number(pd.ma5) || 0;
+      const entry2 = Math.max(stop + risk * 0.3, Math.min(price - 0.7 * atrVal, ma5 > 0 && ma5 < price ? ma5 : price - 0.7 * atrVal));
+      const gapAbandon = price * 1.03;
+      const high20 = Number(pd.high20) || 0;
+      const resist = (high20 > price && high20 < t1) ? ` · 20일 고점 저항 ${fmtWon(high20)} 먼저 확인` : "";
+      return `<div class="rounded-lg border border-violet-200 bg-violet-50/70 px-2.5 py-2 text-[11px] leading-relaxed text-violet-950">
+        <span class="font-extrabold">🎯 진입·목표 계획 (${escTomorrow(label)} ${fmtWon(atrVal)}, ${fmtPct(atrVal / price * 100).replace("+", "")})</span><br>
+        1차 진입 ${fmtWon(price)}(종가 기준) · 2차 눌림 ${fmtWon(entry2)} · 손절 ${fmtWon(stop)} (${fmtPct((stop / price - 1) * 100)}, 1.5×ATR)<br>
+        1차 목표 ${fmtWon(t1)} (${fmtPct((t1 / price - 1) * 100)}) · 2차 ${fmtWon(t2)} (${fmtPct((t2 / price - 1) * 100)}) · 3차 ${fmtWon(t3)} (${fmtPct((t3 / price - 1) * 100)})${resist}<br>
+        <span class="font-bold text-rose-700">내일 시가 ${fmtWon(gapAbandon)} 이상(+3% 갭상승)이면 추격 포기</span> — 눌림 확인 후 재검토하세요. (제안값, 수익 보장 아님)
+      </div>`;
+    }
+    async function enrichTomorrowAtr(items) {
+      let cache = {};
+      try { cache = JSON.parse(localStorage.getItem(TOMORROW_ATR_CACHE_KEY) || "{}") || {}; } catch (e) {}
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (!item.code) continue;
+        let atr = 0;
+        const hit = cache[item.code];
+        if (hit && Date.now() - hit.t < 6 * 60 * 60 * 1000 && hit.atr > 0) {
+          atr = hit.atr;
+        } else {
+          try {
+            const res = await fetch(`${TOMORROW_PROXY_URL}?q=${encodeURIComponent(item.code)}`);
+            const data = await res.json();
+            const rows = (data && Array.isArray(data.priceHistory)) ? data.priceHistory.slice(-15) : [];
+            const trs = [];
+            for (let j = 1; j < rows.length; j++) {
+              const h = Number(rows[j].high), l = Number(rows[j].low), pc = Number(rows[j - 1].close);
+              if (h > 0 && l > 0 && pc > 0) trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+            }
+            if (trs.length >= 5) atr = trs.reduce((a, b) => a + b, 0) / trs.length;
+            if (atr > 0) { cache[item.code] = { t: Date.now(), atr }; try { localStorage.setItem(TOMORROW_ATR_CACHE_KEY, JSON.stringify(cache)); } catch (e) {} }
+          } catch (e) { /* 간이 ATR 유지 */ }
+        }
+        if (atr > 0) {
+          const el = document.querySelector(`[data-tomorrow-plan="${i}"]`);
+          if (el) el.innerHTML = tomorrowPlanHtml(item, atr, "ATR14");
+        }
+      }
+    }
+
+    // ---- 성과 기록 ----
+    function loadTomorrowPerf() {
+      try { const a = JSON.parse(localStorage.getItem(TOMORROW_PERF_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+    }
+    function saveTomorrowPerf(a) { try { localStorage.setItem(TOMORROW_PERF_KEY, JSON.stringify(a.slice(-60))); } catch (e) {} }
+    function kstToday() {
+      try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date()); }
+      catch (e) { return new Date().toISOString().slice(0, 10); }
+    }
+    function recordTomorrowPerf(items, generatedAtKst) {
+      const date = String(generatedAtKst || "").slice(0, 10) || kstToday();
+      const all = loadTomorrowPerf();
+      const prev = all.find(r => r.date === date);
+      const prevByCode = {};
+      if (prev) (prev.items || []).forEach(x => { prevByCode[x.code] = x; });
+      const rec = { date, items: items.map((it, i) => {
+        const old = prevByCode[it.code] || {};
+        return { rank: i + 1, code: it.code || "", name: it.name || "", price: Number(it.price) || 0,
+          score: Number(it.score) || 0, theme: it._themeName || tomorrowThemeName(it),
+          practical: !!it._practical,
+          nextOpen: old.nextOpen || "", nextHigh: old.nextHigh || "", nextLow: old.nextLow || "", nextClose: old.nextClose || "" };
+      })};
+      saveTomorrowPerf(all.filter(r => r.date !== date).concat([rec]).sort((a, b) => a.date.localeCompare(b.date)));
+      renderTomorrowPerf();
+    }
+    function renderTomorrowPerf() {
+      const sumEl = $("tomorrowPerfSummary"), listEl = $("tomorrowPerfList");
+      if (!sumEl || !listEl) return;
+      const all = loadTomorrowPerf();
+      if (!all.length) { listEl.innerHTML = ""; return; }
+      const done = [];
+      all.forEach(r => (r.items || []).forEach(x => { if (Number(x.nextClose) > 0 && x.price > 0) done.push(x); }));
+      if (done.length) {
+        const rets = done.map(x => (Number(x.nextClose) / x.price - 1) * 100);
+        const highs = done.filter(x => Number(x.nextHigh) > 0).map(x => (Number(x.nextHigh) / x.price - 1) * 100);
+        const lows = done.filter(x => Number(x.nextLow) > 0).map(x => (Number(x.nextLow) / x.price - 1) * 100);
+        const avg = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
+        const winRate = rets.filter(v => v > 0).length / rets.length * 100;
+        const prac = done.filter(x => x.practical);
+        const pracRet = prac.length ? avg(prac.map(x => (Number(x.nextClose) / x.price - 1) * 100)) : null;
+        sumEl.innerHTML = `집계 완료 <b>${done.length}종목</b> · 익일 종가 평균 <b>${fmtPct(avg(rets))}</b> · 상승 비율 <b>${winRate.toFixed(0)}%</b>` +
+          (highs.length ? ` · 익일 고가 평균 ${fmtPct(avg(highs))}` : "") +
+          (lows.length ? ` · 익일 저가 평균 ${fmtPct(avg(lows))}` : "") +
+          (pracRet !== null ? ` · 실전 후보만 ${prac.length}종목 평균 ${fmtPct(pracRet)}` : "") +
+          (done.length < 20 ? ` · ⚠️ 20종목 미만이라 아직 검증 전입니다.` : "");
+      } else {
+        sumEl.textContent = `기록 ${all.length}일치 저장됨. 다음 날 각 종목의 시가·고가·저가·종가를 입력하면 평균 수익률·상승 비율이 자동 집계됩니다.`;
+      }
+      listEl.innerHTML = all.slice(-3).reverse().map(r => `
+        <div class="rounded-lg bg-white border border-slate-200 p-2.5 space-y-1.5">
+          <div class="text-[11px] font-extrabold text-slate-800">${escTomorrow(r.date)} TOP 5 <span class="font-semibold text-slate-400">(기준가 = 선정일 종가)</span></div>
+          ${(r.items || []).map((x, xi) => `
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span class="font-bold text-slate-800 whitespace-nowrap">${x.rank}위 ${escTomorrow(x.name)}</span>
+              <span class="text-slate-500 whitespace-nowrap">${fmtWon(x.price)} · ${x.score}점${x.practical ? " · 실전" : " · 참고"}</span>
+              ${["nextOpen:시가", "nextHigh:고가", "nextLow:저가", "nextClose:종가"].map(pair => {
+                const [field, label] = pair.split(":");
+                return `<label class="inline-flex items-center gap-0.5 text-slate-500">${label}<input type="number" inputmode="numeric" min="0" class="tomorrow-perf-input w-[76px] rounded border border-slate-300 px-1 py-0.5 text-[11px]" data-perf-date="${escTomorrow(r.date)}" data-perf-idx="${xi}" data-perf-field="${field}" value="${escTomorrow(x[field] || "")}" placeholder="-"></label>`;
+              }).join("")}
+              ${Number(x.nextClose) > 0 && x.price > 0 ? `<span class="font-extrabold ${Number(x.nextClose) >= x.price ? "text-rose-600" : "text-blue-600"}">${fmtPct((Number(x.nextClose) / x.price - 1) * 100)}</span>` : ""}
+            </div>`).join("")}
+        </div>`).join("");
+    }
+
     function renderTomorrowMarket(market) {
       const banner = $("tomorrowMarketBanner");
       if (!banner) return;
@@ -5882,7 +6047,17 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       const noteEl = $("tomorrowHonestNote");
       if (!listEl) return;
 
-      const items = (data && Array.isArray(data.items)) ? data.items : [];
+      const items = annotateTomorrowItems((data && Array.isArray(data.items)) ? data.items : []);
+      const filterEl = $("tomorrowFilterSummary");
+      if (filterEl) {
+        if (items.length) {
+          const lowN = items.filter(x => x._lowLiquidity).length;
+          const overN = items.filter(x => x._themeOver).length;
+          const pracN = items.filter(x => x._practical).length;
+          filterEl.innerHTML = `🛡️ <b>실전 후보 ${pracN}/${items.length}종목</b> — 거래대금 30억원 미만 ${lowN}종목, 같은 테마 2종목 초과 ${overN}종목은 <b>실전 제외(참고)</b>로 표시했습니다. 서버 선별 자체는 바뀌지 않으니, 실전 후보가 적으면 그날은 무리하지 마세요.`;
+          filterEl.classList.remove("hidden");
+        } else { filterEl.classList.add("hidden"); filterEl.innerHTML = ""; }
+      }
       if (!items.length) {
         listEl.innerHTML = `<div class="lg:col-span-2 rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 text-center">조건(+1%~+11.99%)에 맞는 후보가 없습니다.</div>`;
       } else {
@@ -5912,8 +6087,14 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
             ? ` <a href="${escTomorrow(item.newsUrl)}" target="_blank" rel="noopener" class="underline text-indigo-700 whitespace-nowrap">기사 보기 ↗</a>`
             : "";
 
+          const filterBadges = [
+            item._practical ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold whitespace-nowrap">✅ 실전 후보</span>` : `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold whitespace-nowrap">⛔ 실전 제외(참고)</span>`,
+            item._lowLiquidity ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold whitespace-nowrap">⚠️ 거래대금 30억 미만</span>` : "",
+            item._themeOver ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold whitespace-nowrap">⚠️ 같은 테마 ${item._themeOrder}번째 (최대 2종목)</span>` : "",
+            `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold whitespace-nowrap">테마: ${escTomorrow(item._themeName)}</span>`
+          ].join("");
           return `
-            <div class="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 min-w-0">
+            <div class="rounded-xl border ${item._practical ? "border-slate-200 bg-white" : "border-rose-200 bg-rose-50/40 opacity-90"} p-3.5 space-y-2.5 min-w-0">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0 space-y-1">
                   <div class="flex items-center gap-1.5 flex-wrap">
@@ -5937,7 +6118,8 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
               </div>
 
               <div class="text-[11px] font-semibold text-slate-800 bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-1.5 break-words">💡 ${escTomorrow(item.reason || "")}</div>
-              <div class="flex flex-wrap gap-1">${tagsHtml}</div>
+              <div class="flex flex-wrap gap-1">${filterBadges}${tagsHtml}</div>
+              <div data-tomorrow-plan="${i}">${tomorrowPlanHtml(item, 0)}</div>
 
               <div class="space-y-1 text-[11px] leading-relaxed">
                 <div class="flex gap-1.5"><span class="w-[72px] shrink-0 font-bold text-indigo-700">📈 차트·위치</span><span class="text-slate-700 break-words min-w-0">${escTomorrow(item.chartSummary || "-")}</span></div>
@@ -5991,10 +6173,12 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         if (!data || !data.ok || !Array.isArray(data.items)) {
           throw new Error((data && data.error) || "유효하지 않은 응답");
         }
-        tomorrowDataCache = data.items.slice(0, 5);
+        tomorrowDataCache = annotateTomorrowItems(data.items.slice(0, 5));
         if (typeof registerStockPoolItems === "function") registerStockPoolItems(tomorrowDataCache);
         renderTomorrowMarket(data.market);
-        renderTomorrowList(data);
+        renderTomorrowList(Object.assign({}, data, { items: tomorrowDataCache }));
+        recordTomorrowPerf(tomorrowDataCache, data.generatedAtKst);
+        enrichTomorrowAtr(tomorrowDataCache);
 
         if (statusEl) {
           const candText = (data.stats && data.stats.candidateCount) ? ` (후보 ${data.stats.candidateCount}종목 중)` : "";
@@ -6080,6 +6264,20 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
     if ($("loadTomorrowBtn")) {
       $("loadTomorrowBtn").addEventListener("click", loadTomorrow);
     }
+    if ($("tomorrowPerfList")) {
+      $("tomorrowPerfList").addEventListener("change", (e) => {
+        const inp = e.target.closest(".tomorrow-perf-input");
+        if (!inp) return;
+        const all = loadTomorrowPerf();
+        const rec = all.find(r => r.date === inp.getAttribute("data-perf-date"));
+        const idx = Number(inp.getAttribute("data-perf-idx"));
+        if (!rec || !rec.items[idx]) return;
+        rec.items[idx][inp.getAttribute("data-perf-field")] = inp.value;
+        saveTomorrowPerf(all);
+        renderTomorrowPerf();
+      });
+    }
+    renderTomorrowPerf();
     if ($("tomorrowList")) {
       $("tomorrowList").addEventListener("click", (e) => {
         const btn = e.target.closest(".tomorrow-analyze-btn");
