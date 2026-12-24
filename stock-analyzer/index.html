@@ -150,6 +150,18 @@
         </div>
       </div>
 
+
+      <!-- [v15] 총자금·포지션·비용률 1줄 요약 (검색창 아래 상시 노출) -->
+      <div id="v15SummaryBar" class="card px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] sm:text-xs font-semibold text-slate-700 border-l-4 border-l-indigo-500">
+        <span>💼 총자금 <strong id="v15SumCapital" class="text-slate-900">-</strong></span>
+        <span>포지션 <strong id="v15SumPosition" class="text-slate-900">-</strong></span>
+        <span>비용률 <strong id="v15SumCost" class="text-slate-900">-</strong></span>
+        <span>현금 목표 <strong id="v15SumCash" class="text-slate-900">-</strong></span>
+        <span id="v15SumRegime" class="text-slate-500">시장 추세 확인 중…</span>
+        <button type="button" id="v15OpenDetailBtn" class="ml-auto px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-[11px] font-bold whitespace-nowrap">설정 수정</button>
+        <span class="w-full text-[10px] font-medium text-slate-400">종목을 조회하면 현재가·진입가·목표가·손절가·권장 수량이 자동 입력됩니다. 직접 채점 칸은 주관 점수이니 공식 재무·공시 자동 점검과 함께 보세요.</span>
+      </div>
+
       <!-- [추가 2] 한눈에 보는 실전 결론 카드 -->
       <div id="actionGuideCard" class="card p-4 sm:p-5 space-y-3.5 border-l-4 border-l-emerald-500 bg-gradient-to-br from-white to-slate-50/70">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -207,6 +219,26 @@
         </div>
         <div id="guideRiskLine" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
           재무·공시 자동 점검 대기 중 — 시세를 불러오면 공식 재무·공시 위험 신호가 여기에 요약됩니다.
+        </div>
+
+        <!-- [v15] 진입 전환 조건 · 익절/잔량 보호 · 시장 추세 · 갭하락 스트레스 -->
+        <div id="v15GuidePanel" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-1">
+            <div class="font-extrabold text-amber-950">🔁 진입 전환 조건</div>
+            <div id="v15EntrySwitch" class="text-amber-900 leading-relaxed">종목을 조회하면 관망→진입, 진입→보류로 바뀌는 가격·조건을 여기에 표시합니다.</div>
+          </div>
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1">
+            <div class="font-extrabold text-emerald-950">🛡️ 익절 · 잔량 보호</div>
+            <div id="v15ProfitGuard" class="text-emerald-900 leading-relaxed">1차 목표 40% 익절 후 손절선을 진입가(본전)로 올리고, 2차 목표 40% 익절 후 잔량 20%는 고점 대비 -8% 트레일링으로 보호하세요. (제안값)</div>
+          </div>
+          <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-3 space-y-1">
+            <div class="font-extrabold text-sky-950">🌐 시장 지수 추세</div>
+            <div id="v15MarketRegime" class="text-sky-900 leading-relaxed">지수(코스피/코스닥/S&amp;P500) 20일·60일선 추세를 불러오는 중입니다.</div>
+          </div>
+          <div class="rounded-xl border border-rose-200 bg-rose-50/70 p-3 space-y-1">
+            <div class="font-extrabold text-rose-950">⚠️ 갭하락 스트레스 (손절 불가능 구간)</div>
+            <div id="v15GapStress" class="text-rose-900 leading-relaxed">종목을 조회하면 최근 60일 최악의 시가 갭과 -5%·-10%·-15% 갭하락 시 예상 손실을 계산합니다.</div>
+          </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 pt-0.5">
           <button type="button" id="applyPlanBtn" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">
@@ -1082,6 +1114,30 @@
               </div>
             </div>
             <div id="alertsList" class="mt-2 space-y-2"></div>
+          </div>
+
+
+          <!-- [v15] 실거래 성적표 (알림 장부 복기 루프) -->
+          <div id="v15LedgerCard" class="card p-4 border border-indigo-200 bg-indigo-50/40 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h3 class="text-sm font-bold text-slate-900">📒 실거래 성적표 <span class="text-[11px] font-semibold text-slate-500">계산값이 아닌 실제 청산 기록으로 검증</span></h3>
+              <span id="v15LedgerCount" class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-bold">0건</span>
+            </div>
+            <div id="v15LedgerStats" class="text-xs text-slate-700 leading-relaxed">아직 완료 매매 기록이 없습니다. 청산한 매매를 기록하면 승률·평균 손익비·기대값·누적 실현손익·원칙 준수율을 계산합니다. 완료 20건 미만에서는 전략을 과신하지 마세요.</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <input id="v15TradeName" type="text" class="input-base text-xs" placeholder="종목명 (자동 입력)" autocomplete="off" />
+              <input id="v15TradeEntry" type="number" class="input-base text-xs" placeholder="진입가 (자동)" min="0" step="any" inputmode="decimal" />
+              <input id="v15TradeShares" type="number" class="input-base text-xs" placeholder="수량 (자동)" min="0" step="any" inputmode="decimal" />
+              <input id="v15TradeExit" type="number" class="input-base text-xs" placeholder="청산가" min="0" step="any" inputmode="decimal" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer"><input id="v15TradeRule" type="checkbox" class="rounded border-slate-300" checked /> 원칙 준수 (손절·익절 계획대로)</label>
+              <button type="button" id="v15TradeFillBtn" class="px-2.5 py-1.5 rounded-lg bg-white border border-indigo-300 text-indigo-800 text-[11px] font-bold">현재 종목 자동 채우기</button>
+              <button type="button" id="v15TradeAddBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">청산 기록 추가</button>
+              <button type="button" id="v15TradeClearBtn" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 text-[11px] font-bold">기록 비우기</button>
+            </div>
+            <div id="v15LedgerList" class="space-y-1.5 text-[11px] text-slate-600"></div>
+            <p class="text-[10px] text-slate-400 leading-snug">기록은 이 브라우저(localStorage)에만 저장됩니다. 비용·세금은 비용률 입력값을 차감해 계산합니다.</p>
           </div>
 
       <details id="advancedToolsAccordion" class="acc">
@@ -6507,6 +6563,212 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       }
       window.__v11SyncProfilePreset();
     });
+  })();
+  </script>
+
+
+  <!-- [v15] 제미나이 v14 + 든든이 지적 반영 모듈 (기존 기능 비침습) -->
+  <script>
+  (function () {
+    "use strict";
+    var $ = function (id) { return document.getElementById(id); };
+    var num = function (id) { var e = $(id); var v = e ? Number(e.value) : 0; return Number.isFinite(v) ? v : 0; };
+    var fmt = function (v) { return Math.round(v).toLocaleString("ko-KR"); };
+    var pct = function (v, d) { return (v >= 0 ? "+" : "") + v.toFixed(d == null ? 1 : d) + "%"; };
+    var PROXY = "https://script.google.com/macros/s/AKfycbwAZjNrGy9eXpMUyEj2HDpa4pAynKlzab_Bb9_YJ0sr4D0OE4XW-Y8bEQn3wRLMZuK-/exec";
+    var regimeCache = {}; // symbol -> {t, data}
+    var regimeLoading = {};
+
+    function stockHistory() {
+      var d = window.__latestQuoteData || window.__themeLeaderData || null;
+      return (d && Array.isArray(d.priceHistory)) ? d.priceHistory : [];
+    }
+    function closesOf(rows) {
+      return rows.map(function (r) { return Number(r && r.close); }).filter(function (v) { return v > 0; });
+    }
+    function ma(arr, n) {
+      if (arr.length < n) return 0;
+      var s = 0; for (var i = arr.length - n; i < arr.length; i++) s += arr[i];
+      return s / n;
+    }
+    function indexSymbol() {
+      var cur = ($("currencyMode") && $("currencyMode").value) || "KRW";
+      if (cur === "USD") return { sym: "^GSPC", label: "S&P500" };
+      var d = window.__latestQuoteData || null;
+      if (d && String(d.market || "").toUpperCase() === "KOSDAQ") return { sym: "^KQ11", label: "코스닥" };
+      return { sym: "^KS11", label: "코스피" };
+    }
+    function loadRegime() {
+      var ix = indexSymbol();
+      var hit = regimeCache[ix.sym];
+      if (hit && Date.now() - hit.t < 30 * 60 * 1000) { renderRegime(ix, hit.data); return; }
+      try {
+        var raw = localStorage.getItem("ai_stock_v15_regime_" + ix.sym);
+        if (raw) { var saved = JSON.parse(raw); if (saved && Date.now() - saved.t < 30 * 60 * 1000) { regimeCache[ix.sym] = saved; renderRegime(ix, saved.data); return; } }
+      } catch (e) {}
+      if (regimeLoading[ix.sym]) return;
+      regimeLoading[ix.sym] = true;
+      fetch(PROXY + "?q=" + encodeURIComponent(ix.sym)).then(function (r) { return r.json(); }).then(function (data) {
+        regimeLoading[ix.sym] = false;
+        if (!data || !data.ok) { renderRegime(ix, null); return; }
+        var entry = { t: Date.now(), data: data };
+        regimeCache[ix.sym] = entry;
+        try { localStorage.setItem("ai_stock_v15_regime_" + ix.sym, JSON.stringify(entry)); } catch (e) {}
+        renderRegime(ix, data);
+      }).catch(function () { regimeLoading[ix.sym] = false; renderRegime(ix, null); });
+    }
+    function renderRegime(ix, data) {
+      var el = $("v15MarketRegime"), sum = $("v15SumRegime");
+      if (!el) return;
+      if (!data) {
+        el.textContent = ix.label + " 지수 추세를 불러오지 못했습니다. 종목 판정만으로 비중을 키우지 말고 지수 방향을 따로 확인하세요.";
+        if (sum) sum.textContent = "시장 추세 미확인";
+        window.__v15Regime = null; return;
+      }
+      var closes = closesOf(data.priceHistory || []);
+      var last = closes.length ? closes[closes.length - 1] : Number(data.price) || 0;
+      var m20 = ma(closes, 20), m60 = ma(closes, 60);
+      var ret20 = closes.length > 20 ? (last / closes[closes.length - 21] - 1) * 100 : 0;
+      var label, guide;
+      if (m20 && m60 && last > m20 && m20 > m60) { label = "상승 추세"; guide = "계획 비중 유지 가능. 단, 추격매수 금지는 그대로입니다."; }
+      else if (m20 && m60 && last < m20 && m20 < m60) { label = "하락 추세"; guide = "신규 진입 권장 수량을 절반 이하로 줄이거나 눌림 확인 후 분할하세요. (제안)"; }
+      else { label = "횡보·전환 구간"; guide = "비중을 키우지 말고 분할 진입과 현금 목표를 지키세요."; }
+      window.__v15Regime = { label: label, symbol: ix.sym };
+      el.textContent = ix.label + " " + fmt(last) + " (" + pct(Number(data.changePct) || 0, 2) + ") · 20일선 " + (m20 ? fmt(m20) : "-") + " · 60일선 " + (m60 ? fmt(m60) : "-") + " · 최근 20일 " + pct(ret20) + " → " + label + ". " + guide;
+      if (sum) sum.textContent = "시장: " + ix.label + " " + label;
+    }
+
+    function refreshGuidePanel() {
+      var current = num("currentPrice"), entry = num("entryPrice") || current;
+      var target = num("targetPrice"), stop = num("stopPrice");
+      var shares = num("shares"), capital = num("totalCapital"), cost = num("costRate");
+      var badge = ($("guideVerdictBadge") && $("guideVerdictBadge").textContent) || "";
+      var sw = $("v15EntrySwitch"), pg = $("v15ProfitGuard"), gap = $("v15GapStress");
+      if (!current || !window.__stockConfirmed) return;
+      var rr = (entry > stop && target > entry) ? (target - entry) / (entry - stop) : 0;
+      var pull = window.__lastPullbackEntry || null;
+      if (/관망|보류/.test(badge)) {
+        sw.textContent = "지금은 " + badge + "입니다. " +
+          (pull && pull.level1 ? "1차 눌림 구간 " + fmt(pull.level1) + " 부근에서 반등 확인, " : "눌림 구간에서 반등 확인, ") +
+          "손익비 1:1.5 이상, 시장 추세가 하락이 아닐 때 진입으로 전환하세요. 현재 손익비 " + (rr ? "1:" + rr.toFixed(2) : "계산 불가") + ".";
+      } else {
+        sw.textContent = "진입 유지 조건: 현재가 " + fmt(current) + "가 손절가 " + fmt(stop) + " 위, 손익비 " + (rr ? "1:" + rr.toFixed(2) : "-") +
+          ". 손절가 이탈, 재무·공시 위험 발생, 시장 하락 추세 전환 시 보류로 바꾸세요.";
+      }
+      var t1 = ($("guideTarget1") && $("guideTarget1").textContent) || "-";
+      var t2 = ($("guideTarget2") && $("guideTarget2").textContent) || "-";
+      pg.textContent = "1차 목표 " + t1 + " 도달 시 40% 익절 → 손절선을 진입가 " + fmt(entry) + "로 상향(본전 보호). 2차 목표 " + t2 +
+        " 도달 시 40% 익절 → 잔량 20%는 고점 대비 -8% 트레일링. 3연패 시 다음 매매 비중 절반 또는 하루 휴식. (제안값)";
+      // 갭하락 스트레스
+      var rows = stockHistory();
+      var worstGap = 0, worstDay = 0;
+      for (var i = 1; i < rows.length; i++) {
+        var pc = Number(rows[i - 1].close), o = Number(rows[i].open), c = Number(rows[i].close);
+        if (pc > 0 && o > 0) worstGap = Math.min(worstGap, (o / pc - 1) * 100);
+        if (pc > 0 && c > 0) worstDay = Math.min(worstDay, (c / pc - 1) * 100);
+      }
+      var qty = shares > 0 ? shares : (window.__guideRecommendedShares || 0);
+      var stress = [5, 10, 15].map(function (g) {
+        var px = entry * (1 - g / 100);
+        var loss = qty > 0 ? Math.max(0, (entry - px) * qty * (1 + cost / 100)) : 0;
+        return "-" + g + "% 갭 시 " + (qty > 0 ? "-" + fmt(loss) + "원" + (capital > 0 ? " (총자금 " + (loss / capital * 100).toFixed(2) + "%)" : "") : "수량 입력 필요");
+      }).join(" · ");
+      gap.textContent = "손절가는 갭하락·거래정지 시 지켜지지 않을 수 있습니다. 최근 60일 최악 시가 갭 " + worstGap.toFixed(1) +
+        "%, 최악 종가 하락 " + worstDay.toFixed(1) + "%. " + stress + ". 이 손실이 감당 안 되면 수량을 줄이세요.";
+    }
+
+    function refreshSummary() {
+      var cap = num("totalCapital");
+      if ($("v15SumCapital")) $("v15SumCapital").textContent = cap > 0 ? fmt(cap) + "원" : "-";
+      var pos = $("positionType");
+      if ($("v15SumPosition")) $("v15SumPosition").textContent = pos ? (pos.value === "holding" ? "기존 보유" : "신규 진입") : "-";
+      if ($("v15SumCost")) $("v15SumCost").textContent = num("costRate").toFixed(2) + "%";
+      if ($("v15SumCash")) $("v15SumCash").textContent = num("minCashPct") + "%";
+    }
+
+    // ---- 실거래 성적표 ----
+    var LEDGER_KEY = "ai_stock_v15_trade_ledger_v1";
+    function loadLedger() {
+      try { var a = JSON.parse(localStorage.getItem(LEDGER_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+    }
+    function saveLedger(a) { try { localStorage.setItem(LEDGER_KEY, JSON.stringify(a)); } catch (e) {} }
+    function renderLedger() {
+      var a = loadLedger();
+      if ($("v15LedgerCount")) $("v15LedgerCount").textContent = a.length + "건";
+      var stats = $("v15LedgerStats"), list = $("v15LedgerList");
+      if (!stats || !list) return;
+      if (!a.length) {
+        stats.textContent = "아직 완료 매매 기록이 없습니다. 청산한 매매를 기록하면 승률·평균 손익비·기대값·누적 실현손익·원칙 준수율을 계산합니다. 완료 20건 미만에서는 전략을 과신하지 마세요.";
+        list.innerHTML = ""; return;
+      }
+      var wins = a.filter(function (t) { return t.pnl > 0; });
+      var losses = a.filter(function (t) { return t.pnl <= 0; });
+      var total = a.reduce(function (s, t) { return s + t.pnl; }, 0);
+      var avgWin = wins.length ? wins.reduce(function (s, t) { return s + t.pnl; }, 0) / wins.length : 0;
+      var avgLoss = losses.length ? Math.abs(losses.reduce(function (s, t) { return s + t.pnl; }, 0) / losses.length) : 0;
+      var rr = avgLoss > 0 ? avgWin / avgLoss : 0;
+      var winRate = wins.length / a.length * 100;
+      var ev = total / a.length;
+      var ruleRate = a.filter(function (t) { return t.rule; }).length / a.length * 100;
+      var streak = 0;
+      for (var i = a.length - 1; i >= 0; i--) { if (a[i].pnl <= 0) streak++; else break; }
+      stats.textContent = "완료 " + a.length + "건 · 승률 " + winRate.toFixed(1) + "% · 평균 손익비 " + (rr ? "1:" + rr.toFixed(2) : "손실 기록 없음") +
+        " · 기대값(건당) " + (ev >= 0 ? "+" : "-") + fmt(Math.abs(ev)) + "원 · 누적 실현손익 " + (total >= 0 ? "+" : "-") + fmt(Math.abs(total)) +
+        "원 · 원칙 준수율 " + ruleRate.toFixed(0) + "%" +
+        (a.length < 20 ? " · ⚠️ 20건 미만이라 아직 전략 검증 전입니다." : "") +
+        (streak >= 3 ? " · ⚠️ " + streak + "연패 중 — 다음 매매 비중 절반 또는 휴식을 권합니다." : "");
+      list.innerHTML = "";
+      a.slice(-8).reverse().forEach(function (t) {
+        var row = document.createElement("div");
+        row.className = "flex flex-wrap justify-between gap-2 rounded-lg bg-white border border-indigo-100 px-2.5 py-1.5";
+        var left = document.createElement("span");
+        left.textContent = t.date + " · " + t.name + " · " + fmt(t.entry) + " → " + fmt(t.exit) + " · " + t.shares + "주" + (t.rule ? " · 원칙준수" : " · 원칙이탈");
+        var right = document.createElement("strong");
+        right.className = t.pnl >= 0 ? "text-rose-600" : "text-blue-600";
+        right.textContent = (t.pnl >= 0 ? "+" : "-") + fmt(Math.abs(t.pnl)) + "원 (" + pct(t.pnlPct) + ")";
+        row.appendChild(left); row.appendChild(right); list.appendChild(row);
+      });
+    }
+    function fillTradeForm() {
+      var name = (($("stockName") && $("stockName").value) || "").trim();
+      if ($("v15TradeName") && name) $("v15TradeName").value = name;
+      if ($("v15TradeEntry")) $("v15TradeEntry").value = num("entryPrice") || num("currentPrice") || "";
+      if ($("v15TradeShares")) $("v15TradeShares").value = num("shares") || window.__guideRecommendedShares || "";
+    }
+    function addTrade() {
+      var name = (($("v15TradeName") && $("v15TradeName").value) || "").trim() || "종목 미입력";
+      var entry = num("v15TradeEntry"), exit = num("v15TradeExit"), qty = num("v15TradeShares");
+      if (!(entry > 0 && exit > 0 && qty > 0)) { alert("진입가·청산가·수량을 0보다 큰 숫자로 입력해 주세요."); return; }
+      var cost = num("costRate");
+      var pnl = (exit - entry) * qty - entry * qty * cost / 100;
+      var a = loadLedger();
+      a.push({ date: new Date().toISOString().slice(0, 10), name: name, entry: entry, exit: exit, shares: qty,
+               pnl: Math.round(pnl), pnlPct: entry > 0 ? (exit / entry - 1) * 100 - cost : 0,
+               rule: !!($("v15TradeRule") && $("v15TradeRule").checked) });
+      saveLedger(a); renderLedger();
+      if ($("v15TradeExit")) $("v15TradeExit").value = "";
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+      refreshSummary(); renderLedger(); loadRegime();
+      ["totalCapital", "positionType", "costRate", "minCashPct", "currentPrice", "entryPrice", "targetPrice", "stopPrice", "shares", "currencyMode"].forEach(function (id) {
+        var e = $(id); if (e) { e.addEventListener("input", function () { refreshSummary(); refreshGuidePanel(); }); e.addEventListener("change", function () { refreshSummary(); loadRegime(); }); }
+      });
+      var openBtn = $("v15OpenDetailBtn");
+      if (openBtn) openBtn.addEventListener("click", function () {
+        var acc = $("detailAccordion"); if (acc) { acc.open = true; acc.scrollIntoView({ behavior: "smooth", block: "start" }); }
+        setTimeout(function () { var t = $("totalCapital"); if (t) t.focus(); }, 350);
+      });
+      if ($("v15TradeFillBtn")) $("v15TradeFillBtn").addEventListener("click", fillTradeForm);
+      if ($("v15TradeAddBtn")) $("v15TradeAddBtn").addEventListener("click", addTrade);
+      if ($("v15TradeClearBtn")) $("v15TradeClearBtn").addEventListener("click", function () {
+        if (confirm("실거래 성적표 기록을 모두 비울까요?")) { saveLedger([]); renderLedger(); }
+      });
+      // 시세 조회 등으로 값이 바뀌면 패널 갱신 (가벼운 주기 확인)
+      setInterval(function () { refreshSummary(); refreshGuidePanel(); }, 1500);
+      setTimeout(fillTradeForm, 800);
+    });
+    window.__v15Refresh = function () { refreshSummary(); refreshGuidePanel(); loadRegime(); renderLedger(); };
   })();
   </script>
 
