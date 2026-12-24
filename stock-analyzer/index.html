@@ -54,6 +54,7 @@
       bottom: 1.5rem;
       right: 1.5rem;
       z-index: 50;
+      max-width: calc(100vw - 3rem);
       transform: translateY(16px);
       opacity: 0;
       pointer-events: none;
@@ -98,9 +99,12 @@
         <h1 class="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 leading-tight">AI 주식 원칙 분석기</h1>
         <p class="text-[11px] sm:text-xs text-slate-500 leading-tight">뇌동매매 방지 · 손익비 검증 · 반론 점검</p>
       </div>
-      <div class="flex items-center gap-1.5 text-[11px] text-slate-600 bg-white border border-slate-200 rounded-full px-2.5 py-1 shrink-0">
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
-        <span class="truncate max-w-[150px] sm:max-w-none"><strong id="headerProfileBadge" class="text-slate-900">고확신 집중형</strong></span>
+      <div class="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 text-[11px] text-slate-600 bg-white border border-slate-200 rounded-full px-2.5 py-1 max-w-full">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block shrink-0"></span>
+          <span class="truncate max-w-[150px] sm:max-w-none"><strong id="headerProfileBadge" class="text-slate-900">고확신 집중형</strong></span>
+        </div>
+        <button type="button" id="shareBtn" class="inline-flex items-center justify-center gap-1 h-9 sm:h-10 px-3 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 active:bg-slate-100 text-[11px] sm:text-xs font-bold text-slate-700 whitespace-nowrap shadow-sm transition shrink-0" aria-label="AI 주식 원칙 분석기 링크 공유하기">🔗 공유하기</button>
       </div>
     </header>
 
@@ -1601,12 +1605,12 @@
       return fmtSignedMoney(num, getCurrency());
     }
 
-    function showToast(msg) {
+    function showToast(msg, duration = 2000) {
       const toast = $("toast");
       toast.textContent = msg;
       toast.classList.add("show");
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => toast.classList.remove("show"), 2000);
+      window.__toastTimer = setTimeout(() => toast.classList.remove("show"), duration);
     }
 
     function copyText(text) {
@@ -4961,6 +4965,54 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
 
       $("fetchQuoteBtn").addEventListener("click", fetchQuoteAndAnalyze);
       window.__fetchQuoteAndAnalyze = fetchQuoteAndAnalyze;
+
+      // [v14] 상단 공유하기: 모바일 시스템 공유 시트 → 미지원/오류 시 링크 복사 + 토스트
+      const SHARE_URL = "https://bosslmj66-lab.github.io/stock-analyzer/";
+      const SHARE_COPY_MSG = "링크가 복사됐어요! 카톡·문자에 붙여넣기 하세요.";
+      async function shareAnalyzer() {
+        if (navigator.share) {
+          try {
+            await navigator.share({
+              title: "AI 주식 원칙 분석기",
+              text: "뇌동매매 방지·손익비 검증·테마 포착 AI 주식 원칙 분석기",
+              url: SHARE_URL
+            });
+            return;
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+          }
+        }
+        let copied = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(SHARE_URL);
+            copied = true;
+          }
+        } catch (err) {
+          copied = false;
+        }
+        if (!copied) {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = SHARE_URL;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            copied = document.execCommand("copy");
+            document.body.removeChild(ta);
+          } catch (err) {
+            copied = false;
+          }
+        }
+        if (copied) {
+          showToast(SHARE_COPY_MSG, 3500);
+        } else {
+          showToast("링크를 복사하지 못했습니다. 주소창의 주소를 복사해 주세요.");
+        }
+      }
+      $("shareBtn").addEventListener("click", shareAnalyzer);
 
       // 급등주 발굴 바로가기 버튼 (1번 탭 상단 -> 5번 탭 moversCard)
       $("goToMoversBtn").addEventListener("click", () => {
