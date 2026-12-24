@@ -700,7 +700,9 @@
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="text-xs font-extrabold text-slate-900">📒 TOP 5 성과 기록 (검증용)</div>
             <span class="text-[10px] text-slate-400">이 브라우저에만 저장 · 불러올 때 자동 기록</span>
+            <button type="button" id="tomorrowPerfAutoBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">🔄 다음 거래일 자동 채우기</button>
           </div>
+          <div id="tomorrowPerfAutoStatus" class="hidden text-[11px] rounded-lg px-2.5 py-1.5 bg-indigo-50 border border-indigo-200 text-indigo-900 leading-relaxed"></div>
           <div id="tomorrowPerfSummary" class="text-[11px] text-slate-700 leading-relaxed">아직 기록이 없습니다. [내일장 유망주 불러오기]를 누르면 그날 TOP 5가 자동 저장되고, 다음 날 시가·고가·저가·종가를 입력해 실제 성과를 집계할 수 있습니다.</div>
           <div id="tomorrowPerfList" class="space-y-2"></div>
         </div>
@@ -5957,7 +5959,8 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         return { rank: i + 1, code: it.code || "", name: it.name || "", price: Number(it.price) || 0,
           score: Number(it.score) || 0, theme: it._themeName || tomorrowThemeName(it),
           practical: !!it._practical,
-          nextOpen: old.nextOpen || "", nextHigh: old.nextHigh || "", nextLow: old.nextLow || "", nextClose: old.nextClose || "" };
+          nextOpen: old.nextOpen || "", nextHigh: old.nextHigh || "", nextLow: old.nextLow || "", nextClose: old.nextClose || "",
+          nextDate: old.nextDate || "", autoFilled: !!old.autoFilled };
       })};
       saveTomorrowPerf(all.filter(r => r.date !== date).concat([rec]).sort((a, b) => a.date.localeCompare(b.date)));
       renderTomorrowPerf();
@@ -5991,7 +5994,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           ${(r.items || []).map((x, xi) => `
             <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span class="font-bold text-slate-800 whitespace-nowrap">${x.rank}위 ${escTomorrow(x.name)}</span>
-              <span class="text-slate-500 whitespace-nowrap">${fmtWon(x.price)} · ${x.score}점${x.practical ? " · 실전" : " · 참고"}</span>
+              <span class="text-slate-500 whitespace-nowrap">${fmtWon(x.price)} · ${x.score}점${x.practical ? " · 실전" : " · 참고"}${x.nextDate ? ` · → ${escTomorrow(x.nextDate)}${x.autoFilled ? " 자동" : ""}` : ""}</span>
               ${["nextOpen:시가", "nextHigh:고가", "nextLow:저가", "nextClose:종가"].map(pair => {
                 const [field, label] = pair.split(":");
                 return `<label class="inline-flex items-center gap-0.5 text-slate-500">${label}<input type="number" inputmode="numeric" min="0" class="tomorrow-perf-input w-[76px] rounded border border-slate-300 px-1 py-0.5 text-[11px]" data-perf-date="${escTomorrow(r.date)}" data-perf-idx="${xi}" data-perf-field="${field}" value="${escTomorrow(x[field] || "")}" placeholder="-"></label>`;
@@ -5999,6 +6002,79 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
               ${Number(x.nextClose) > 0 && x.price > 0 ? `<span class="font-extrabold ${Number(x.nextClose) >= x.price ? "text-rose-600" : "text-blue-600"}">${fmtPct((Number(x.nextClose) / x.price - 1) * 100)}</span>` : ""}
             </div>`).join("")}
         </div>`).join("");
+    }
+
+
+    // ---- 성과 기록 자동 채우기: 선정일 다음 거래일 일봉을 프록시에서 불러와 빈 칸만 채움 (수동 입력 보존) ----
+    let tomorrowPerfAutoBusy = false;
+    async function autoFillTomorrowPerf(isAuto) {
+      if (tomorrowPerfAutoBusy) return;
+      const btn = $("tomorrowPerfAutoBtn"), statusEl = $("tomorrowPerfAutoStatus");
+      const today = kstToday();
+      const all = loadTomorrowPerf();
+      // 선정일이 오늘보다 이전이고, 아직 종가가 비었거나 자동입력분(장중 잠정치 갱신 대상)인 기록만. 최근 5일치까지.
+      const targets = all.filter(r => r.date < today && (r.items || []).some(x => x.code && (!(Number(x.nextClose) > 0) || x.autoFilled))).slice(-5);
+      if (!targets.length) {
+        if (!isAuto && statusEl) {
+          statusEl.classList.remove("hidden");
+          statusEl.textContent = "자동으로 채울 기록이 없습니다. 선정일 다음 거래일이 지나면 이 버튼으로 시가·고가·저가·종가를 불러올 수 있습니다. (수동 입력도 그대로 가능합니다)";
+        }
+        return;
+      }
+      if (isAuto) {
+        // 페이지 열 때 자동 시도하되 30분에 한 번만 (프록시 부담 방지)
+        try {
+          const last = Number(localStorage.getItem("ai_stock_tomorrow_perf_auto_t") || 0);
+          if (Date.now() - last < 30 * 60 * 1000) return;
+          localStorage.setItem("ai_stock_tomorrow_perf_auto_t", String(Date.now()));
+        } catch (e) {}
+      }
+      tomorrowPerfAutoBusy = true;
+      if (btn) { btn.disabled = true; btn.textContent = "불러오는 중…"; }
+      if (statusEl) { statusEl.classList.remove("hidden"); statusEl.textContent = "다음 거래일 시가·고가·저가·종가를 불러오고 있습니다…"; }
+      const cache = {};
+      let filled = 0, refreshed = 0, waiting = 0, failed = 0, intraday = false;
+      const kstNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Seoul" }));
+      const marketOpen = kstNow.getDay() >= 1 && kstNow.getDay() <= 5 && (kstNow.getHours() * 60 + kstNow.getMinutes()) < 15 * 60 + 30;
+      for (const rec of targets) {
+        for (const x of (rec.items || [])) {
+          if (!x.code) continue;
+          if (Number(x.nextClose) > 0 && !x.autoFilled) continue; // 수동 입력 보존
+          try {
+            if (!cache[x.code]) {
+              const res = await fetch(`${TOMORROW_PROXY_URL}?q=${encodeURIComponent(x.code)}`);
+              const data = await res.json();
+              cache[x.code] = (data && Array.isArray(data.priceHistory)) ? data.priceHistory : [];
+            }
+            const row = cache[x.code].find(r => String(r.date || "") > rec.date);
+            if (!row || !(Number(row.close) > 0)) { waiting++; continue; }
+            const wasFilled = Number(x.nextClose) > 0;
+            // 수동으로 넣은 칸은 덮어쓰지 않고, 비었거나 이전 자동입력분만 갱신
+            [["nextOpen", row.open], ["nextHigh", row.high], ["nextLow", row.low], ["nextClose", row.close]].forEach(([f, v]) => {
+              if ((!(Number(x[f]) > 0) || x.autoFilled) && Number(v) > 0) x[f] = Math.round(Number(v));
+            });
+            x.nextDate = String(row.date || "");
+            x.autoFilled = true;
+            if (x.nextDate === today && marketOpen) intraday = true;
+            if (wasFilled) refreshed++; else filled++;
+          } catch (e) { failed++; }
+        }
+      }
+      saveTomorrowPerf(all);
+      renderTomorrowPerf();
+      tomorrowPerfAutoBusy = false;
+      if (btn) { btn.disabled = false; btn.textContent = "🔄 다음 거래일 자동 채우기"; }
+      if (statusEl) {
+        statusEl.classList.remove("hidden");
+        const parts = [];
+        if (filled) parts.push(`${filled}종목 자동 입력 완료`);
+        if (refreshed) parts.push(`${refreshed}종목 갱신`);
+        if (waiting) parts.push(`${waiting}종목은 아직 다음 거래일 데이터 없음(휴장·장 시작 전)`);
+        if (failed) parts.push(`${failed}종목 불러오기 실패 — 잠시 후 다시 눌러 주세요`);
+        statusEl.textContent = (parts.length ? parts.join(" · ") : "변경된 내용이 없습니다.") +
+          (intraday ? " · 오늘 장중이라 종가는 현재가 기준 잠정치입니다. 장 마감 후 다시 누르면 확정값으로 갱신됩니다." : "") +
+          " 수동으로 입력한 값은 덮어쓰지 않습니다.";
+      }
     }
 
     function renderTomorrowMarket(market) {
@@ -6278,6 +6354,10 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       });
     }
     renderTomorrowPerf();
+    if ($("tomorrowPerfAutoBtn")) {
+      $("tomorrowPerfAutoBtn").addEventListener("click", () => autoFillTomorrowPerf(false));
+    }
+    autoFillTomorrowPerf(true);
     if ($("tomorrowList")) {
       $("tomorrowList").addEventListener("click", (e) => {
         const btn = e.target.closest(".tomorrow-analyze-btn");
