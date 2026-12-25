@@ -5836,6 +5836,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
   <script>
   (() => {
     let tomorrowDataCache = [];
+    let tomorrowSelectionDate = "";
     const TOMORROW_PROXY_URL = "https://script.google.com/macros/s/AKfycbwAZjNrGy9eXpMUyEj2HDpa4pAynKlzab_Bb9_YJ0sr4D0OE4XW-Y8bEQn3wRLMZuK-/exec";
 
     function escTomorrow(s) {
@@ -5884,28 +5885,32 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
     function fmtPct(v) { const n = Number(v) || 0; return (n >= 0 ? "+" : "") + n.toFixed(1) + "%"; }
 
     // ATR(14) 우선, 없으면 당일 고저폭 간이값으로 계획 산출
-    function tomorrowPlanHtml(item, atr, atrLabel) {
+    function tomorrowPlan(item, atr, atrLabel) {
       const price = Number(item.price) || 0;
-      if (!price) return "";
+      if (!price) return null;
       const pd = item.priceData || {};
       const dayRange = Math.max(0, (Number(pd.high) || 0) - (Number(pd.low) || 0));
       const atrVal = (atr && atr > 0) ? atr : Math.max(dayRange, price * 0.02);
       const label = (atr && atr > 0) ? (atrLabel || "ATR14") : "간이 ATR(당일 고저폭)";
-      // 손절폭: 1.5×ATR, 단 4%~10%로 제한해 과도한 좁음/넓음 방지
       const stopDist = Math.min(price * 0.10, Math.max(price * 0.04, 1.5 * atrVal));
       const stop = price - stopDist;
       const risk = price - stop;
-      const t1 = price + 1.5 * risk, t2 = price + 2.4 * risk, t3 = price + 3.5 * risk;
       const ma5 = Number(pd.ma5) || 0;
       const entry2 = Math.max(stop + risk * 0.3, Math.min(price - 0.7 * atrVal, ma5 > 0 && ma5 < price ? ma5 : price - 0.7 * atrVal));
-      const gapAbandon = price * 1.03;
-      const high20 = Number(pd.high20) || 0;
-      const resist = (high20 > price && high20 < t1) ? ` · 20일 고점 저항 ${fmtWon(high20)} 먼저 확인` : "";
+      return { entry1: Math.round(price), entry2: Math.round(entry2), stop: Math.round(stop),
+        target1: Math.round(price + 1.5 * risk), target2: Math.round(price + 2.4 * risk), target3: Math.round(price + 3.5 * risk),
+        gapAbandon: Math.round(price * 1.03), atr: Math.round(atrVal), atrLabel: label, high20: Number(pd.high20) || 0 };
+    }
+    function tomorrowPlanHtml(item, atr, atrLabel) {
+      const plan = tomorrowPlan(item, atr, atrLabel);
+      if (!plan) return "";
+      const price = plan.entry1;
+      const resist = (plan.high20 > price && plan.high20 < plan.target1) ? ` · 20일 고점 저항 ${fmtWon(plan.high20)} 먼저 확인` : "";
       return `<div class="rounded-lg border border-violet-200 bg-violet-50/70 px-2.5 py-2 text-[11px] leading-relaxed text-violet-950">
-        <span class="font-extrabold">🎯 진입·목표 계획 (${escTomorrow(label)} ${fmtWon(atrVal)}, ${fmtPct(atrVal / price * 100).replace("+", "")})</span><br>
-        1차 진입 ${fmtWon(price)}(종가 기준) · 2차 눌림 ${fmtWon(entry2)} · 손절 ${fmtWon(stop)} (${fmtPct((stop / price - 1) * 100)}, 1.5×ATR)<br>
-        1차 목표 ${fmtWon(t1)} (${fmtPct((t1 / price - 1) * 100)}) · 2차 ${fmtWon(t2)} (${fmtPct((t2 / price - 1) * 100)}) · 3차 ${fmtWon(t3)} (${fmtPct((t3 / price - 1) * 100)})${resist}<br>
-        <span class="font-bold text-rose-700">내일 시가 ${fmtWon(gapAbandon)} 이상(+3% 갭상승)이면 추격 포기</span> — 눌림 확인 후 재검토하세요. (제안값, 수익 보장 아님)
+        <span class="font-extrabold">🎯 진입·목표 계획 (${escTomorrow(plan.atrLabel)} ${fmtWon(plan.atr)}, ${fmtPct(plan.atr / price * 100).replace("+", "")})</span><br>
+        1차 진입 ${fmtWon(plan.entry1)}(50%, 종가 기준) · 2차 눌림 ${fmtWon(plan.entry2)}(50%) · 손절 ${fmtWon(plan.stop)} (${fmtPct((plan.stop / price - 1) * 100)}, 1.5×ATR)<br>
+        1차 목표 ${fmtWon(plan.target1)} (${fmtPct((plan.target1 / price - 1) * 100)}, 40% 익절) · 2차 ${fmtWon(plan.target2)} (${fmtPct((plan.target2 / price - 1) * 100)}, 40%) · 3차 ${fmtWon(plan.target3)} (${fmtPct((plan.target3 / price - 1) * 100)}, 20%)${resist}<br>
+        <span class="font-bold text-rose-700">내일 시가 ${fmtWon(plan.gapAbandon)} 이상(+3% 갭상승)이면 추격 포기</span> — 눌림 확인 후 재검토하세요. (제안값, 수익 보장 아님)
       </div>`;
     }
     async function enrichTomorrowAtr(items) {
@@ -5935,6 +5940,14 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         if (atr > 0) {
           const el = document.querySelector(`[data-tomorrow-plan="${i}"]`);
           if (el) el.innerHTML = tomorrowPlanHtml(item, atr, "ATR14");
+          // 성과 기록의 계획도 ATR14 기준으로 갱신 (다음 거래일 결과가 들어간 뒤에는 과거 기록을 바꾸지 않음)
+          const plan = tomorrowPlan(item, atr, "ATR14");
+          const all = loadTomorrowPerf();
+          let changed = false;
+          all.forEach(r => { if (r.date === tomorrowSelectionDate) (r.items || []).forEach(x => {
+            if (x.code === item.code && !(Number(x.nextClose) > 0)) { x.plan = plan; changed = true; }
+          }); });
+          if (changed) { saveTomorrowPerf(all); renderTomorrowPerf(); }
         }
       }
     }
@@ -5948,62 +5961,153 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date()); }
       catch (e) { return new Date().toISOString().slice(0, 10); }
     }
-    function recordTomorrowPerf(items, generatedAtKst) {
-      const date = String(generatedAtKst || "").slice(0, 10) || kstToday();
+    function tomorrowSelectionDateFrom(data) {
+      // 선정일은 생성일이 아니라 실제 거래일: 시장 지수의 tradedAt(마지막 거래 시각) 날짜를 쓴다.
+      // 휴장일에 불러와도 직전 거래일 기록으로 들어가 중복 기록이 생기지 않는다.
+      const traded = data && data.market && data.market.kospi && data.market.kospi.tradedAt;
+      if (traded && /^\d{4}-\d{2}-\d{2}/.test(String(traded))) return String(traded).slice(0, 10);
+      const gen = String((data && data.generatedAtKst) || "").slice(0, 10);
+      return /^\d{4}-\d{2}-\d{2}$/.test(gen) ? gen : kstToday();
+    }
+    function isDuplicateSuspect(all, rec) {
+      // 직전 기록과 종목·가격이 전부 같으면 휴장일에 생긴 중복 기록으로 의심한다.
+      const idx = all.indexOf(rec);
+      if (idx <= 0) return false;
+      const prev = all[idx - 1];
+      if (!prev || prev.date >= rec.date) return false;
+      const a = (prev.items || []), b = (rec.items || []);
+      return a.length > 0 && a.length === b.length && b.every((x, i) => x.code === a[i].code && Number(x.price) === Number(a[i].price));
+    }
+    function recordTomorrowPerf(items, data) {
+      const date = tomorrowSelectionDateFrom(data);
+      tomorrowSelectionDate = date;
       const all = loadTomorrowPerf();
       const prev = all.find(r => r.date === date);
       const prevByCode = {};
       if (prev) (prev.items || []).forEach(x => { prevByCode[x.code] = x; });
-      const rec = { date, items: items.map((it, i) => {
+      const rec = { date, ignored: !!(prev && prev.ignored), items: items.map((it, i) => {
         const old = prevByCode[it.code] || {};
-        return { rank: i + 1, code: it.code || "", name: it.name || "", price: Number(it.price) || 0,
+        const settled = Number(old.nextClose) > 0;
+        return { rank: i + 1, code: it.code || "", name: it.name || "",
+          price: settled && old.price ? old.price : (Number(it.price) || 0),
           score: Number(it.score) || 0, theme: it._themeName || tomorrowThemeName(it),
           practical: !!it._practical,
+          plan: settled && old.plan ? old.plan : (tomorrowPlan(it, 0) || old.plan || null),
           nextOpen: old.nextOpen || "", nextHigh: old.nextHigh || "", nextLow: old.nextLow || "", nextClose: old.nextClose || "",
-          nextDate: old.nextDate || "", autoFilled: !!old.autoFilled };
+          nextDate: old.nextDate || "", autoFilled: !!old.autoFilled, manualFields: old.manualFields || [] };
       })};
       saveTomorrowPerf(all.filter(r => r.date !== date).concat([rec]).sort((a, b) => a.date.localeCompare(b.date)));
       renderTomorrowPerf();
+    }
+    // 다음 거래일 일봉으로 진입·목표 터치를 시뮬레이션한다.
+    // 일봉만으로는 터치 순서를 알 수 없어 보수적으로 가정한다:
+    // 시가가 +3% 갭상승 포기선 이상이면 미진입, 그 외에는 저가(진입·손절)가 고가(목표)보다 먼저 온 것으로 본다.
+    function simulateTomorrowPerf(x) {
+      const plan = x.plan || null;
+      const entry1 = plan ? Number(plan.entry1) : Number(x.price);
+      if (!entry1) return null;
+      const o = Number(x.nextOpen) || 0, c = Number(x.nextClose) || 0;
+      if (!c && !Number(x.nextLow) && !Number(x.nextHigh)) return null;
+      const low = Number(x.nextLow) || Math.min(o || c, c || o);
+      const high = Number(x.nextHigh) || Math.max(o || c, c || o);
+      const gapAbandon = plan ? Number(plan.gapAbandon) : entry1 * 1.03;
+      if (o && o >= gapAbandon) return { status: "gap", label: "미진입(갭상승 포기)", ret: null, entry1 };
+      const entry2 = plan ? Number(plan.entry2) : 0;
+      const stop = plan ? Number(plan.stop) : 0;
+      const targets = plan ? [Number(plan.target1), Number(plan.target2), Number(plan.target3)] : [];
+      const fill1 = low <= entry1;
+      const fill2 = !!(entry2 && low <= entry2);
+      if (!fill1) return { status: "none", label: "미진입(1차 터치 없음)", ret: null, entry1, entry2, targets, stop };
+      const invested = (fill1 ? 0.5 : 0) + (fill2 ? 0.5 : 0);
+      const avgEntry = invested / ((fill1 ? 0.5 / entry1 : 0) + (fill2 ? 0.5 / entry2 : 0));
+      const stopHit = !!(stop && low <= stop);
+      let exitAvg, targetHits = [false, false, false];
+      if (stopHit) {
+        exitAvg = (o && o < stop) ? o : stop; // 갭하락으로 손절가 아래에서 시작하면 시가 청산으로 본다
+      } else if (targets.length && targets[0]) {
+        const fracs = [0.4, 0.4, 0.2];
+        let rest = 1; exitAvg = 0;
+        targets.forEach((t, i) => { if (t && high >= t) { targetHits[i] = true; exitAvg += fracs[i] * t; rest -= fracs[i]; } });
+        exitAvg += rest * (c || high);
+      } else {
+        exitAvg = c || high;
+      }
+      const ret = ((fill1 ? 0.5 * (exitAvg / entry1 - 1) : 0) + (fill2 ? 0.5 * (exitAvg / entry2 - 1) : 0)) / invested * 100;
+      return { status: stopHit ? "stop" : "entered", fill1, fill2, invested, avgEntry, exitAvg, stopHit, targetHits, ret, entry1, entry2, targets, stop };
     }
     function renderTomorrowPerf() {
       const sumEl = $("tomorrowPerfSummary"), listEl = $("tomorrowPerfList");
       if (!sumEl || !listEl) return;
       const all = loadTomorrowPerf();
       if (!all.length) { listEl.innerHTML = ""; return; }
-      const done = [];
-      all.forEach(r => (r.items || []).forEach(x => { if (Number(x.nextClose) > 0 && x.price > 0) done.push(x); }));
-      if (done.length) {
-        const rets = done.map(x => (Number(x.nextClose) / x.price - 1) * 100);
-        const highs = done.filter(x => Number(x.nextHigh) > 0).map(x => (Number(x.nextHigh) / x.price - 1) * 100);
-        const lows = done.filter(x => Number(x.nextLow) > 0).map(x => (Number(x.nextLow) / x.price - 1) * 100);
-        const avg = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
+      const active = all.filter(r => !r.ignored && !isDuplicateSuspect(all, r));
+      const sims = [];
+      active.forEach(r => (r.items || []).forEach(x => { const sm = simulateTomorrowPerf(x); if (sm) sims.push({ x, sm }); }));
+      const entered = sims.filter(v => v.sm.ret !== null && v.sm.ret !== undefined);
+      const avg = a => a.length ? a.reduce((s2, v) => s2 + v, 0) / a.length : 0;
+      if (entered.length) {
+        const rets = entered.map(v => v.sm.ret);
         const winRate = rets.filter(v => v > 0).length / rets.length * 100;
-        const prac = done.filter(x => x.practical);
-        const pracRet = prac.length ? avg(prac.map(x => (Number(x.nextClose) / x.price - 1) * 100)) : null;
-        sumEl.innerHTML = `집계 완료 <b>${done.length}종목</b> · 익일 종가 평균 <b>${fmtPct(avg(rets))}</b> · 상승 비율 <b>${winRate.toFixed(0)}%</b>` +
-          (highs.length ? ` · 익일 고가 평균 ${fmtPct(avg(highs))}` : "") +
-          (lows.length ? ` · 익일 저가 평균 ${fmtPct(avg(lows))}` : "") +
-          (pracRet !== null ? ` · 실전 후보만 ${prac.length}종목 평균 ${fmtPct(pracRet)}` : "") +
-          (done.length < 20 ? ` · ⚠️ 20종목 미만이라 아직 검증 전입니다.` : "");
+        const prac = entered.filter(v => v.x.practical);
+        const t1Hits = entered.filter(v => v.sm.targetHits && v.sm.targetHits[0]).length;
+        const stops = entered.filter(v => v.sm.stopHit).length;
+        const notEntered = sims.length - entered.length;
+        sumEl.innerHTML = `진입 <b>${entered.length}종목</b> · 실현 수익률 평균 <b>${fmtPct(avg(rets))}</b> · 승률 <b>${winRate.toFixed(0)}%</b>` +
+          ` · 1차 목표 도달 ${t1Hits}종목 · 손절 ${stops}종목 · 미진입 ${notEntered}종목(집계 제외)` +
+          (prac.length ? ` · 실전 후보만 ${prac.length}종목 평균 ${fmtPct(avg(prac.map(v => v.sm.ret)))}` : "") +
+          (entered.length < 20 ? ` · ⚠️ 20종목 미만이라 아직 검증 전입니다.` : "");
       } else {
-        sumEl.textContent = `기록 ${all.length}일치 저장됨. 다음 날 각 종목의 시가·고가·저가·종가를 입력하면 평균 수익률·상승 비율이 자동 집계됩니다.`;
+        sumEl.textContent = `기록 ${active.length}일치 저장됨. 선정일 다음 거래일에 [다음 거래일 자동 채우기]를 누르면 시가·고가·저가·종가가 채워지고, 1차·2차 진입가 터치 여부로 수익률이 계산됩니다.`;
       }
-      listEl.innerHTML = all.slice(-3).reverse().map(r => `
-        <div class="rounded-lg bg-white border border-slate-200 p-2.5 space-y-1.5">
-          <div class="text-[11px] font-extrabold text-slate-800">${escTomorrow(r.date)} TOP 5 <span class="font-semibold text-slate-400">(기준가 = 선정일 종가)</span></div>
-          ${(r.items || []).map((x, xi) => `
-            <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span class="font-bold text-slate-800 whitespace-nowrap">${x.rank}위 ${escTomorrow(x.name)}</span>
-              <span class="text-slate-500 whitespace-nowrap">${fmtWon(x.price)} · ${x.score}점${x.practical ? " · 실전" : " · 참고"}${x.nextDate ? ` · → ${escTomorrow(x.nextDate)}${x.autoFilled ? " 자동" : ""}` : ""}</span>
-              ${["nextOpen:시가", "nextHigh:고가", "nextLow:저가", "nextClose:종가"].map(pair => {
-                const [field, label] = pair.split(":");
-                return `<label class="inline-flex items-center gap-0.5 text-slate-500">${label}<input type="number" inputmode="numeric" min="0" class="tomorrow-perf-input w-[76px] rounded border border-slate-300 px-1 py-0.5 text-[11px]" data-perf-date="${escTomorrow(r.date)}" data-perf-idx="${xi}" data-perf-field="${field}" value="${escTomorrow(x[field] || "")}" placeholder="-"></label>`;
-              }).join("")}
-              ${Number(x.nextClose) > 0 && x.price > 0 ? `<span class="font-extrabold ${Number(x.nextClose) >= x.price ? "text-rose-600" : "text-blue-600"}">${fmtPct((Number(x.nextClose) / x.price - 1) * 100)}</span>` : ""}
-            </div>`).join("")}
-        </div>`).join("");
+      const note = `<div class="text-[10px] text-slate-500 leading-relaxed">계산 가정: 1차 진입 50% · 2차 진입 50% 분할, 목표 도달 시 40/40/20 익절, 미도달 잔량은 종가 기준. 일봉만으로는 터치 순서를 알 수 없어 <b>저가(진입·손절)가 고가(목표)보다 먼저</b> 온 것으로 보수적으로 계산하고, 시가가 선정일 종가 +3% 이상 갭상승이면 추격 포기로 미진입 처리합니다.</div>`;
+      listEl.innerHTML = note + all.slice(-3).reverse().map(r => {
+        const dup = isDuplicateSuspect(all, r);
+        return `
+        <div class="rounded-lg bg-white border ${dup || r.ignored ? "border-amber-300 opacity-70" : "border-slate-200"} p-2.5 space-y-1.5">
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span class="font-extrabold text-slate-800">${escTomorrow(r.date)} TOP 5</span>
+            <span class="font-semibold text-slate-400">(선정일 거래일 기준 · 1차 50% / 2차 50%)</span>
+            ${dup ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">휴장일 중복 의심 — 집계 제외</span>` : ""}
+            ${r.ignored ? `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-bold">무시 중 — 집계 제외</span>` : ""}
+            <button type="button" class="tomorrow-perf-ignore px-2 py-0.5 rounded border border-slate-300 text-slate-600 font-bold" data-perf-date="${escTomorrow(r.date)}">${r.ignored ? "무시 해제" : "이 기록 무시"}</button>
+            <button type="button" class="tomorrow-perf-delete px-2 py-0.5 rounded border border-rose-300 text-rose-700 font-bold" data-perf-date="${escTomorrow(r.date)}">기록 삭제</button>
+          </div>
+          ${(r.items || []).map((x, xi) => {
+            const sm = simulateTomorrowPerf(x);
+            const plan = x.plan;
+            const planLine = plan
+              ? `1차 진입 ${fmtWon(plan.entry1)}(50%) · 2차 ${fmtWon(plan.entry2)}(50%) · 손절 ${fmtWon(plan.stop)} · 목표 ${fmtWon(plan.target1)} / ${fmtWon(plan.target2)} / ${fmtWon(plan.target3)}`
+              : `1차 진입 ${fmtWon(x.price)}(선정일 종가 · 구 기록이라 2차·목표 없음)`;
+            let simLine = "";
+            if (sm) {
+              if (sm.ret === null || sm.ret === undefined) {
+                simLine = `<span class="font-extrabold text-slate-500">${escTomorrow(sm.label)} · 수익률 제외</span>`;
+              } else {
+                const badges = [
+                  sm.fill1 ? "1차 진입✓" : "", sm.fill2 ? "2차 진입✓" : "2차 미터치",
+                  sm.stopHit ? "손절✓" : "",
+                  ...(sm.targetHits || []).map((h, i) => h ? `${i + 1}차 목표✓` : "")
+                ].filter(Boolean).join(" · ");
+                simLine = `<span class="text-slate-600">${badges} · 평균 진입 ${fmtWon(sm.avgEntry)} · 청산 평균 ${fmtWon(sm.exitAvg)}</span> <span class="font-extrabold ${sm.ret >= 0 ? "text-rose-600" : "text-blue-600"}">실현 ${fmtPct(sm.ret)}</span>`;
+              }
+            }
+            return `
+            <div class="space-y-0.5">
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span class="font-bold text-slate-800 whitespace-nowrap">${x.rank}위 ${escTomorrow(x.name)}</span>
+                <span class="text-slate-500 whitespace-nowrap">${fmtWon(x.price)} · ${x.score}점${x.practical ? " · 실전" : " · 참고"}${x.nextDate ? ` · → ${escTomorrow(x.nextDate)}${x.autoFilled ? " 자동" : ""}` : ""}</span>
+                ${["nextOpen:시가", "nextHigh:고가", "nextLow:저가", "nextClose:종가"].map(pair => {
+                  const [field, label] = pair.split(":");
+                  return `<label class="inline-flex items-center gap-0.5 text-slate-500">${label}<input type="number" inputmode="numeric" min="0" class="tomorrow-perf-input w-[76px] rounded border border-slate-300 px-1 py-0.5 text-[11px]" data-perf-date="${escTomorrow(r.date)}" data-perf-idx="${xi}" data-perf-field="${field}" value="${escTomorrow(x[field] || "")}" placeholder="-"></label>`;
+                }).join("")}
+              </div>
+              <div class="text-[10px] text-violet-900">${planLine}</div>
+              ${simLine ? `<div class="text-[11px]">${simLine}</div>` : ""}
+            </div>`;
+          }).join("")}
+        </div>`;
+      }).join("");
     }
-
 
     // ---- 성과 기록 자동 채우기: 선정일 다음 거래일 일봉을 프록시에서 불러와 빈 칸만 채움 (수동 입력 보존) ----
     let tomorrowPerfAutoBusy = false;
@@ -6013,7 +6117,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       const today = kstToday();
       const all = loadTomorrowPerf();
       // 선정일이 오늘보다 이전이고, 아직 종가가 비었거나 자동입력분(장중 잠정치 갱신 대상)인 기록만. 최근 5일치까지.
-      const targets = all.filter(r => r.date < today && (r.items || []).some(x => x.code && (!(Number(x.nextClose) > 0) || x.autoFilled))).slice(-5);
+      const targets = all.filter(r => r.date < today && !r.ignored && !isDuplicateSuspect(all, r) && (r.items || []).some(x => x.code && (!(Number(x.nextClose) > 0) || x.autoFilled))).slice(-5);
       if (!targets.length) {
         if (!isAuto && statusEl) {
           statusEl.classList.remove("hidden");
@@ -6039,7 +6143,8 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       for (const rec of targets) {
         for (const x of (rec.items || [])) {
           if (!x.code) continue;
-          if (Number(x.nextClose) > 0 && !x.autoFilled) continue; // 수동 입력 보존
+          if (Number(x.nextClose) > 0 && !x.autoFilled && !(x.manualFields || []).length) continue; // 수동 입력 보존
+          if (["nextOpen","nextHigh","nextLow","nextClose"].every(f => (x.manualFields || []).includes(f))) continue;
           try {
             if (!cache[x.code]) {
               const res = await fetch(`${TOMORROW_PROXY_URL}?q=${encodeURIComponent(x.code)}`);
@@ -6051,6 +6156,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
             const wasFilled = Number(x.nextClose) > 0;
             // 수동으로 넣은 칸은 덮어쓰지 않고, 비었거나 이전 자동입력분만 갱신
             [["nextOpen", row.open], ["nextHigh", row.high], ["nextLow", row.low], ["nextClose", row.close]].forEach(([f, v]) => {
+              if ((x.manualFields || []).includes(f)) return; // 직접 입력한 칸은 덮어쓰지 않음
               if ((!(Number(x[f]) > 0) || x.autoFilled) && Number(v) > 0) x[f] = Math.round(Number(v));
             });
             x.nextDate = String(row.date || "");
@@ -6253,7 +6359,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         if (typeof registerStockPoolItems === "function") registerStockPoolItems(tomorrowDataCache);
         renderTomorrowMarket(data.market);
         renderTomorrowList(Object.assign({}, data, { items: tomorrowDataCache }));
-        recordTomorrowPerf(tomorrowDataCache, data.generatedAtKst);
+        recordTomorrowPerf(tomorrowDataCache, data);
         enrichTomorrowAtr(tomorrowDataCache);
 
         if (statusEl) {
@@ -6348,7 +6454,28 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         const rec = all.find(r => r.date === inp.getAttribute("data-perf-date"));
         const idx = Number(inp.getAttribute("data-perf-idx"));
         if (!rec || !rec.items[idx]) return;
-        rec.items[idx][inp.getAttribute("data-perf-field")] = inp.value;
+        const field = inp.getAttribute("data-perf-field");
+        rec.items[idx][field] = inp.value;
+        const mf = rec.items[idx].manualFields || (rec.items[idx].manualFields = []);
+        if (!mf.includes(field)) mf.push(field);
+        saveTomorrowPerf(all);
+        renderTomorrowPerf();
+      });
+    }
+    if ($("tomorrowPerfList")) {
+      $("tomorrowPerfList").addEventListener("click", (e) => {
+        const ig = e.target.closest(".tomorrow-perf-ignore");
+        const del = e.target.closest(".tomorrow-perf-delete");
+        if (!ig && !del) return;
+        const date = (ig || del).getAttribute("data-perf-date");
+        let all = loadTomorrowPerf();
+        if (del) {
+          if (!window.confirm(date + " TOP 5 기록을 삭제할까요?")) return;
+          all = all.filter(r => r.date !== date);
+        } else {
+          const rec = all.find(r => r.date === date);
+          if (rec) rec.ignored = !rec.ignored;
+        }
         saveTomorrowPerf(all);
         renderTomorrowPerf();
       });
