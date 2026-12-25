@@ -683,12 +683,14 @@
             <p class="text-xs text-slate-600 mt-0.5">오늘 급등주 추격 제외 · 차트·수급·뉴스/공시·기업정보 기반 내일장 유망주</p>
           </div>
           <div class="flex items-center gap-2 shrink-0 flex-wrap">
+            <span id="tomorrowDataDate" class="text-[11px] text-slate-500 font-semibold whitespace-nowrap"></span>
             <span id="tomorrowUpdatedAt" class="text-[11px] text-slate-400 whitespace-nowrap"></span>
             <button type="button" id="loadTomorrowBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">
               🔮 내일장 유망주 불러오기
             </button>
           </div>
         </div>
+        <div id="tomorrowHolidayBanner" class="hidden rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-xs text-slate-700 font-semibold"></div>
         <div id="tomorrowMarketBanner" class="hidden rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs text-sky-900 space-y-1.5"></div>
         <div id="tomorrowStatus" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
           버튼을 누르면 오늘 시장 온도와 차트·수급·뉴스·공시·기업정보를 종합해 내일장 유망주 5종목을 분석합니다.
@@ -1106,7 +1108,17 @@
                 <button type="button" id="toggleQuickAlertFormBtn" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold whitespace-nowrap shrink-0 transition">+ 감시 종목 추가</button>
               </div>
             </div>
-            <div id="alertsStatus" class="text-xs text-slate-500 mt-1">등록된 감시 종목이 없습니다. 종목을 입력한 뒤 [🔔 목표가·손절가 알림 등록]을 눌러 보세요.</div>
+            <div id="alertsKeyBox" class="mt-2 p-2.5 rounded-xl bg-white border border-amber-200 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <label for="adminKeyInput" class="text-[11px] font-bold text-slate-700 whitespace-nowrap">🔑 관리자 키</label>
+                <input id="adminKeyInput" type="password" class="input-base flex-1 min-w-[150px] py-1.5 text-xs" placeholder="관리자 키 입력 (이 브라우저에만 저장)" autocomplete="off" autocapitalize="off" spellcheck="false" />
+                <button type="button" id="saveAdminKeyBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold whitespace-nowrap">키 저장</button>
+                <button type="button" id="openAlertsBtn" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold whitespace-nowrap">🔓 알림 장부 열기</button>
+                <button type="button" id="clearAdminKeyBtn" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-600 text-[11px] font-semibold whitespace-nowrap">키 삭제</button>
+              </div>
+              <div id="adminKeyStatus" class="text-[11px] text-slate-500">🔒 잠김 — 관리자 키를 저장하면 감시 종목을 열 수 있습니다. 키는 이 브라우저(localStorage)에만 저장됩니다.</div>
+            </div>
+            <div id="alertsStatus" class="text-xs text-slate-500 mt-1">🔒 관리자 키를 입력하고 [🔓 알림 장부 열기]를 누르면 감시 종목을 볼 수 있습니다.</div>
             <div id="quickAlertForm" class="hidden mt-2 p-3 rounded-xl bg-white border border-amber-200 space-y-2">
               <div class="text-[11px] font-bold text-slate-700">간편 감시 등록 — 종목명/코드 · 목표가 · 손절가</div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1586,6 +1598,7 @@
   <script>
     const STORAGE_KEY = "ai_stock_principle_workbench_v1";
     const QUOTE_PROXY_URL = "https://script.google.com/macros/s/AKfycbwAZjNrGy9eXpMUyEj2HDpa4pAynKlzab_Bb9_YJ0sr4D0OE4XW-Y8bEQn3wRLMZuK-/exec";
+    const ADMIN_KEY_STORAGE = "ai_stock_admin_key_v1";
 
     const WEAKNESS_LABEL = {
       chasing: "추격매수 방지",
@@ -4257,14 +4270,88 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       }
     }
 
+    // [v17] 관리자 키(이 브라우저 localStorage에만 저장) — 키 없이 공개 방문 시 감시 종목 미노출
+    function getAdminKey() {
+      try { return String(localStorage.getItem(ADMIN_KEY_STORAGE) || "").trim(); } catch (e) { return ""; }
+    }
+    function updateAdminKeyUI(msg) {
+      const statusEl = $("adminKeyStatus");
+      if (!statusEl) return;
+      const has = !!getAdminKey();
+      statusEl.textContent = msg || (has
+        ? "🔑 관리자 키 저장됨 — [🔓 알림 장부 열기]를 눌러 감시 종목을 확인하세요. (키는 이 브라우저에만 보관)"
+        : "🔒 잠김 — 관리자 키를 저장하면 감시 종목을 열 수 있습니다. 키는 이 브라우저(localStorage)에만 저장됩니다.");
+    }
+    function initAdminKeyUI() {
+      updateAdminKeyUI();
+      if (!getAdminKey()) renderAlertsLocked();
+    }
+    function saveAdminKeyFromInput(openAfter) {
+      const input = $("adminKeyInput");
+      const val = String((input && input.value) || "").trim();
+      if (!val) {
+        updateAdminKeyUI("관리자 키를 입력해 주세요.");
+        if (input) input.focus();
+        return false;
+      }
+      try { localStorage.setItem(ADMIN_KEY_STORAGE, val); } catch (e) {}
+      if (input) input.value = "";
+      updateAdminKeyUI("🔑 키 저장됨 — [🔓 알림 장부 열기]를 눌러 감시 종목을 확인하세요.");
+      if (openAfter) loadAlerts(true);
+      return true;
+    }
+    function clearAdminKey() {
+      try { localStorage.removeItem(ADMIN_KEY_STORAGE); } catch (e) {}
+      alertItems = [];
+      if ($("adminKeyInput")) $("adminKeyInput").value = "";
+      renderAlertsLocked("🔒 관리자 키를 삭제했습니다. 감시 종목이 잠겼습니다.");
+      updateAdminKeyUI();
+    }
+    function openAlertsWithKey() {
+      if (!getAdminKey()) {
+        updateAdminKeyUI("먼저 관리자 키를 입력하고 [키 저장]을 눌러 주세요.");
+        if ($("adminKeyInput")) $("adminKeyInput").focus();
+        return;
+      }
+      loadAlerts(true);
+    }
+    async function alertApiRequest(mode, payload) {
+      const key = getAdminKey();
+      if (!key) return { ok: false, error: "관리자 키가 필요합니다." };
+      const body = Object.assign({ mode: mode, key: key }, payload || {});
+      const res = await fetch(QUOTE_PROXY_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(body),
+        redirect: "follow"
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.json();
+    }
+    function renderAlertsLocked(msg) {
+      const countEl = $("alertsCount");
+      const statusEl = $("alertsStatus");
+      const listEl = $("alertsList");
+      alertItems = [];
+      if (countEl) countEl.textContent = "🔒 잠김";
+      if (statusEl) statusEl.textContent = msg || "🔒 관리자 키를 입력하고 [🔓 알림 장부 열기]를 누르면 감시 종목을 볼 수 있습니다. (공개 방문자에게는 감시 종목이 보이지 않습니다)";
+      if (listEl) listEl.innerHTML = "";
+    }
     async function loadAlerts(showError = true) {
+      if (!getAdminKey()) { renderAlertsLocked(); return; }
       try {
-        const res = await fetch(`${QUOTE_PROXY_URL}?mode=alerts`);
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
-        if (!data || !data.ok) throw new Error((data && data.error) || "알림 목록 조회 실패");
+        const data = await alertApiRequest("alerts");
+        if (!data || !data.ok) {
+          if (data && data.error === "unauthorized") {
+            renderAlertsLocked("🔒 관리자 키가 올바르지 않습니다. 키를 다시 확인해 저장해 주세요.");
+            updateAdminKeyUI("관리자 키가 올바르지 않습니다. 키를 다시 확인해 저장해 주세요.");
+            return;
+          }
+          throw new Error((data && data.error) || "알림 목록 조회 실패");
+        }
         alertItems = Array.isArray(data.items) ? data.items : [];
         renderAlerts();
+        updateAdminKeyUI();
       } catch (err) {
         if (showError) {
           $("alertsStatus").textContent = "알림 목록을 불러오지 못했습니다.";
@@ -4277,6 +4364,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       const statusEl = $("alertsStatus");
       const listEl = $("alertsList");
       if (!countEl || !statusEl || !listEl) return;
+      if (!getAdminKey()) { renderAlertsLocked(); return; }
 
       countEl.textContent = `${alertItems.length}개`;
       registerStockPoolItems(alertItems.map(x => ({ name: x.name, code: x.code, market: x.currency === "USD" ? "US" : "KR" })));
@@ -4396,12 +4484,15 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         }
         if (!name) name = code;
 
-        const url = `${QUOTE_PROXY_URL}?mode=addalert&code=${encodeURIComponent(code)}&name=${encodeURIComponent(name)}&currency=${encodeURIComponent(currency)}&target=${encodeURIComponent(target)}&stop=${encodeURIComponent(stop)}`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
+        if (!getAdminKey()) {
+          setQuickAlertError("먼저 위 관리자 키를 입력해 [키 저장]을 누른 뒤 [🔓 알림 장부 열기]로 감시 종목을 열어 주세요.");
+          if ($("adminKeyInput")) $("adminKeyInput").focus();
+          return;
+        }
+        const data = await alertApiRequest("addalert", { code: code, name: name, currency: currency, target: target, stop: stop });
         if (!data || !data.ok) {
-          setQuickAlertError((data && data.error) || "알림을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+          const msg = (data && data.error === "unauthorized") ? "관리자 키가 올바르지 않습니다." : ((data && data.error) || "알림을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+          setQuickAlertError(msg);
           return;
         }
         alertItems = Array.isArray(data.items) ? data.items : alertItems;
@@ -4411,7 +4502,6 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         $("qaTarget").value = "";
         $("qaStop").value = "";
         showToast(`${name}(${code}) 목표 ${fmtMoney(target, currency)} · 손절 ${fmtMoney(stop, currency)} 감시 등록 완료`);
-        loadAlerts(false);
       } catch (err) {
         setQuickAlertError("알림을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.");
       } finally {
@@ -4465,12 +4555,14 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
 
         if (!name) name = code;
 
-        const url = `${QUOTE_PROXY_URL}?mode=addAlert&code=${encodeURIComponent(code)}&name=${encodeURIComponent(name)}&currency=${encodeURIComponent(currency)}&target=${encodeURIComponent(target)}&stop=${encodeURIComponent(stop)}`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
+        if (!getAdminKey()) {
+          showToast("먼저 ⚙️ 내 원칙·알림 탭에서 관리자 키를 저장해 주세요.");
+          return;
+        }
+        const data = await alertApiRequest("addalert", { code: code, name: name, currency: currency, target: target, stop: stop });
         if (!data || !data.ok) {
-          showToast((data && data.error) || "알림을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+          const msg = (data && data.error === "unauthorized") ? "관리자 키가 올바르지 않습니다. ⚙️ 내 원칙·알림 탭에서 다시 저장해 주세요." : ((data && data.error) || "알림을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+          showToast(msg);
           return;
         }
 
@@ -4530,11 +4622,14 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
     async function removePriceAlert(item) {
       if (!item) return;
       try {
-        const res = await fetch(`${QUOTE_PROXY_URL}?mode=removeAlert&code=${encodeURIComponent(item.code)}`);
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
+        if (!getAdminKey()) {
+          showToast("먼저 ⚙️ 내 원칙·알림 탭에서 관리자 키를 저장해 주세요.");
+          return;
+        }
+        const data = await alertApiRequest("removealert", { code: item.code });
         if (!data || !data.ok) {
-          showToast((data && data.error) || "알림을 해제하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+          const msg = (data && data.error === "unauthorized") ? "관리자 키가 올바르지 않습니다." : ((data && data.error) || "알림을 해제하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+          showToast(msg);
           return;
         }
         alertItems = Array.isArray(data.items) ? data.items : [];
@@ -4671,6 +4766,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
     // [v12] 💎 저평가 가치투자 TOP 5 — 로드/렌더/원칙 판독 연동
     let valueDataCache = [];
     let valueLoadedOnce = false;
+    let valueScoreMax = 135; // [v17] 서버 criteria.scoreMax (밸류·성장·모멘텀 118 + 차트·뉴스 17)
 
     function renderValueList(items) {
       const box = $("valueList");
@@ -4707,7 +4803,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
                 <span class="text-[11px] font-semibold text-slate-400 whitespace-nowrap shrink-0">${escFund(it.code || "")}</span>
                 ${it.market ? `<span class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0">${escFund(it.market)}</span>` : ""}
               </div>
-              <span class="text-xs font-extrabold text-emerald-700 shrink-0">${Number(it.score) || 0}점</span>
+              <span class="text-xs font-extrabold text-emerald-700 shrink-0">${Number(it.score) || 0} / ${valueScoreMax}점<span class="text-[10px] text-slate-500 font-semibold"> (100점 환산 ${Math.round((Number(it.score) || 0) / Math.max(1, valueScoreMax) * 100)}점)</span></span>
             </div>
             <div class="flex items-center gap-2 text-xs flex-wrap">
               <span class="font-bold text-slate-900">${Math.round(Number(it.price) || 0).toLocaleString("ko-KR")}원</span>
@@ -4751,11 +4847,12 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         const data = await res.json();
         if (!data || !data.ok || !Array.isArray(data.items)) throw new Error((data && data.error) || "가치주 응답 오류");
         valueDataCache = data.items;
+        valueScoreMax = Number(data.criteria && data.criteria.scoreMax) || valueScoreMax || 135;
         registerStockPoolItems(valueDataCache);
         renderValueList(valueDataCache);
         if (st) {
           st.className = "text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2";
-          st.textContent = `저평가 가치주 ${valueDataCache.length}종목 선별 완료 (테마 ${data.stats && data.stats.themesScanned !== undefined ? data.stats.themesScanned : "-"}개 · 후보 풀 ${data.stats && data.stats.poolSize !== undefined ? data.stats.poolSize : "-"}종목 · 기준 ${data.criteria && data.criteria.tierUsed ? data.criteria.tierUsed : "-"})`;
+          st.textContent = `저평가 가치주 ${valueDataCache.length}종목 선별 완료 (테마 ${data.stats && data.stats.themesScanned !== undefined ? data.stats.themesScanned : "-"}개 · 후보 풀 ${data.stats && data.stats.poolSize !== undefined ? data.stats.poolSize : "-"}종목 · 기준 ${data.criteria && data.criteria.tierUsed ? data.criteria.tierUsed : "-"} · 점수 만점 ${valueScoreMax}점, 100점 환산 병기)`;
         }
         if (updatedEl && data.generatedAtKst) updatedEl.textContent = `갱신 ${data.generatedAtKst}`;
       } catch (err) {
@@ -5579,6 +5676,11 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         $("toggleQuickAlertFormBtn").addEventListener("click", () => {
           const form = $("quickAlertForm");
           if (!form) return;
+          if (!getAdminKey()) {
+            showToast("먼저 관리자 키를 저장한 뒤 [🔓 알림 장부 열기]를 눌러 주세요.");
+            if ($("adminKeyInput")) $("adminKeyInput").focus();
+            return;
+          }
           const willShow = form.classList.contains("hidden");
           form.classList.toggle("hidden");
           setQuickAlertError("");
@@ -5827,9 +5929,18 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           if (typeof addPriceAlert === "function") addPriceAlert();
         });
       }
+      if ($("saveAdminKeyBtn")) $("saveAdminKeyBtn").addEventListener("click", () => saveAdminKeyFromInput(false));
+      if ($("openAlertsBtn")) $("openAlertsBtn").addEventListener("click", openAlertsWithKey);
+      if ($("clearAdminKeyBtn")) $("clearAdminKeyBtn").addEventListener("click", clearAdminKey);
+      if ($("adminKeyInput")) {
+        $("adminKeyInput").addEventListener("keydown", (e) => {
+          if (e.key === "Enter") { e.preventDefault(); saveAdminKeyFromInput(true); }
+        });
+      }
       window.__v13RefreshEntry = updateAnalyzer;
       loadThemes();
-      loadAlerts(false);
+      // [v17] 페이지 로드 시 자동 loadAlerts() 호출 제거 — 키를 열었을 때만 감시 종목 로드
+      initAdminKeyUI();
     });
   </script>
 
@@ -5864,18 +5975,21 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       return Number(m[1]) * mult;
     }
     function tomorrowThemeName(item) {
-      return String((item && item.theme && item.theme.name) || "테마 미표시");
+      const n = String((item && item.theme && item.theme.name) || "").trim();
+      return n || "테마 없음(제한 없음)";
     }
     function annotateTomorrowItems(items) {
       const counts = {};
       return items.map(item => {
-        const theme = tomorrowThemeName(item);
-        counts[theme] = (counts[theme] || 0) + 1;
+        // [v17] 테마 없는 종목은 '테마 미표시' 한 묶음으로 제한하지 않는다 (묶음 오탐 방지)
+        const rawName = String((item && item.theme && item.theme.name) || "").trim();
+        const hasTheme = !!rawName;
+        if (hasTheme) counts[rawName] = (counts[rawName] || 0) + 1;
         const tv = tomorrowTradingValue(item);
         const lowLiquidity = !(tv >= TOMORROW_MIN_TRADING_VALUE);
-        const themeOver = counts[theme] > TOMORROW_THEME_MAX;
+        const themeOver = hasTheme && counts[rawName] > TOMORROW_THEME_MAX;
         return Object.assign({}, item, {
-          _themeName: theme, _themeOrder: counts[theme], _tradingValueNum: tv,
+          _themeName: hasTheme ? rawName : "테마 없음(제한 없음)", _hasTheme: hasTheme, _themeOrder: hasTheme ? counts[rawName] : 0, _tradingValueNum: tv,
           _lowLiquidity: lowLiquidity, _themeOver: themeOver,
           _practical: !lowLiquidity && !themeOver
         });
@@ -6301,7 +6415,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       }
     }
 
-    function renderTomorrowMarket(market) {
+    function renderTomorrowMarket(market, preMarket) {
       const banner = $("tomorrowMarketBanner");
       if (!banner) return;
       if (!market) {
@@ -6330,15 +6444,35 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         return `<span class="inline-flex items-center gap-1 bg-white border border-sky-200 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-slate-800 whitespace-nowrap">${escTomorrow(idx.name)} ${escTomorrow(valText)} <span class="${colorCls} font-bold">${hasPct ? `${sign}${pct.toFixed(2)}%` : "-"}</span></span>`;
       }).filter(Boolean).join("");
 
+      let preLine = "";
+      if (preMarket) {
+        const preDeltaVal = Number(preMarket.scoreDelta) || 0;
+        const applyTxt = preMarket.applied ? "장전 반영" : (preMarket.applyReason || "장전 외 미반영");
+        const deltaTxt = preDeltaVal !== 0 ? `점수 ${preDeltaVal > 0 ? "+" : ""}${preDeltaVal}점` : "점수 반영 0";
+        const asOfTxt = preMarket.asOfKst ? ` · 견적 ${preMarket.asOfKst}` : "";
+        preLine = `<div class="text-[11px] font-semibold ${preMarket.applied ? "text-emerald-800" : "text-slate-600"} break-words">🌅 장전 선물·환율: ${escTomorrow(preMarket.summary || "-")} · ${escTomorrow(applyTxt)} · ${escTomorrow(deltaTxt)}${escTomorrow(asOfTxt)}</div>`;
+      }
+
       banner.innerHTML = `
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <span class="font-bold text-sky-950">🌐 오늘 시장 온도</span>
           <span class="px-2 py-0.5 rounded-full border text-[11px] font-bold whitespace-nowrap ${badgeCls}">${escTomorrow(badgeText)}</span>
         </div>
         <div class="flex flex-wrap gap-1.5">${chipsHtml}</div>
+        ${preLine}
         <div class="text-[11px] text-sky-800 break-words">${escTomorrow(market.comment || market.headline || "")}</div>
       `;
       banner.classList.remove("hidden");
+    }
+
+    function renderTomorrowHoliday(data) {
+      const el = $("tomorrowHolidayBanner");
+      if (!el) return;
+      if (!data || !data.isHoliday) { el.classList.add("hidden"); el.innerHTML = ""; return; }
+      const today = data.todayKst || kstToday();
+      const holidayName = data.holidayName ? ` (${data.holidayName})` : "";
+      el.innerHTML = `⏸ <b>${escTomorrow(today)}${escTomorrow(holidayName)} 휴장</b> — ${escTomorrow(data.dataDate || "-")} 종가 기준`;
+      el.classList.remove("hidden");
     }
 
     function renderTomorrowList(data) {
@@ -6354,7 +6488,11 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           const lowN = items.filter(x => x._lowLiquidity).length;
           const overN = items.filter(x => x._themeOver).length;
           const pracN = items.filter(x => x._practical).length;
-          filterEl.innerHTML = `🛡️ <b>실전 후보 ${pracN}/${items.length}종목</b> — 거래대금 30억원 미만 ${lowN}종목, 같은 테마 2종목 초과 ${overN}종목은 <b>실전 제외(참고)</b>로 표시했습니다. 서버 선별 자체는 바뀌지 않으니, 실전 후보가 적으면 그날은 무리하지 마세요.`;
+          const st = (data && data.stats) || {};
+          const statTxt = (st.scoredCount !== undefined)
+            ? ` (후보 ${st.candidateCount !== undefined ? st.candidateCount : "-"} → 채점 ${st.scoredCount} → 실전 ${st.practicalCount !== undefined ? st.practicalCount : pracN} · 제외: 추격 ${st.excludedChaseCount !== undefined ? st.excludedChaseCount : "-"}·유동성 ${st.excludedLiquidityCount !== undefined ? st.excludedLiquidityCount : "-"}·테마 ${st.excludedThemeCount !== undefined ? st.excludedThemeCount : "-"})`
+            : "";
+          filterEl.innerHTML = `🛡️ <b>실전 후보 ${pracN}/${items.length}종목</b> — 서버에서 거래대금 30억원 미만·같은 테마 2종목 초과를 선정 단계에서 제외하고, 화면에서도 교차 확인했습니다.${escTomorrow(statTxt)} 테마 없는 종목은 묶음 제한 없이 개별 평가합니다.${(lowN || overN) ? ` 화면 교차확인 제외: 유동성 ${lowN}·테마 ${overN}종목.` : ""}`;
           filterEl.classList.remove("hidden");
         } else { filterEl.classList.add("hidden"); filterEl.innerHTML = ""; }
       }
@@ -6381,6 +6519,12 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           const sc = item.scores || {};
           const scoresLine = (sc.intraday && sc.theme && sc.supply && sc.chart && sc.newsDisclosure && sc.company)
             ? `장강도 ${sc.intraday.score}/${sc.intraday.max} · 테마 ${sc.theme.score}/${sc.theme.max} · 수급 ${sc.supply.score}/${sc.supply.max} · 차트 ${sc.chart.score}/${sc.chart.max} · 뉴스·공시 ${sc.newsDisclosure.score}/${sc.newsDisclosure.max} · 기업 ${sc.company.score}/${sc.company.max}`
+            : "";
+          const preDeltaItem = Number(item.preMarketDelta) || 0;
+          const baseScoreVal = Number(item.baseScore);
+          const hasBaseScore = item.baseScore !== null && item.baseScore !== undefined && Number.isFinite(baseScoreVal);
+          const scoreBreakLine = (preDeltaItem !== 0 && hasBaseScore)
+            ? `<div class="text-[10px] text-emerald-800 font-bold whitespace-nowrap">${baseScoreVal} + 장전 ${preDeltaItem > 0 ? "+" : ""}${preDeltaItem} = ${Number(item.score) || 0}</div>`
             : "";
 
           const newsLinkHtml = item.newsUrl
@@ -6413,6 +6557,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
                 </div>
                 <div class="text-right shrink-0">
                   <div class="text-base font-extrabold text-indigo-700 whitespace-nowrap">${Number(item.score) || 0}점</div>
+                  ${scoreBreakLine}
                   <div class="text-[10px] text-slate-400 whitespace-nowrap">${escTomorrow(item.capClass || "")}</div>
                 </div>
               </div>
@@ -6475,7 +6620,8 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         }
         tomorrowDataCache = annotateTomorrowItems(data.items.slice(0, 5));
         if (typeof registerStockPoolItems === "function") registerStockPoolItems(tomorrowDataCache);
-        renderTomorrowMarket(data.market);
+        renderTomorrowHoliday(data);
+        renderTomorrowMarket(data.market, data.preMarket);
         renderTomorrowList(Object.assign({}, data, { items: tomorrowDataCache }));
         recordTomorrowPerf(tomorrowDataCache, data);
         enrichTomorrowAtr(tomorrowDataCache);
@@ -6485,8 +6631,12 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           statusEl.className = "text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 font-semibold";
           statusEl.textContent = `오늘 시장 온도와 종합 100점 기준 상위 ${tomorrowDataCache.length}종목을 선별했습니다.${candText}`;
         }
+        const dataDateEl = $("tomorrowDataDate");
         if (updatedEl) {
-          updatedEl.textContent = data.generatedAtKst || (data.updatedAt ? `갱신 ${data.updatedAt}` : "");
+          updatedEl.textContent = data.generatedAtKst ? `갱신 ${data.generatedAtKst}` : (data.updatedAt ? `갱신 ${data.updatedAt}` : "");
+        }
+        if (dataDateEl) {
+          dataDateEl.textContent = data.dataDate ? `기준일 ${data.dataDate}` : "";
         }
       } catch (err) {
         if (statusEl) {
