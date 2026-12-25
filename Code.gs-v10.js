@@ -3666,6 +3666,7 @@ function simulateVerifierTrade_(snap, histAsc) {
     if (stopHit) {
       var exitPx = (day.open > 0 && day.open < stop) ? day.open : stop;
       if (day.open > 0 && day.open < stop) ambiguity.push("갭하락 시가 손절");
+      if (di === 0) ambiguity.push("진입·손절 동시터치(보수적 손절)");
       if (anyTargetTouch) ambiguity.push("손절·목표 동시터치(보수적 손절)");
       proceeds += remaining * exitPx;
       remaining = 0;
@@ -3866,7 +3867,7 @@ function writeVerifierReport_(sheet, results, scoreByKey, kospiMap, kosdaqMap) {
   var closed = rows.filter(function (r) { return closedEvents[r.event] && r.ret_net !== null && isFinite(r.ret_net); });
   var n = closed.length;
   var wins = closed.filter(function (r) { return r.ret_net > 0; }).length;
-  var avgNet = n ? closed.reduce(function (s, r) { s + r.ret_net; return s; }, 0) / n : null;
+  var avgNet = n ? closed.reduce(function (s, r) { return s + r.ret_net; }, 0) / n : null;
   var stops = closed.filter(function (r) { return r.event === "stop_loss"; }).length;
   var winRate = n ? (wins / n * 100) : null;
   var entryRate = total ? (entered / total * 100) : null;
@@ -3913,7 +3914,7 @@ function writeVerifierReport_(sheet, results, scoreByKey, kospiMap, kosdaqMap) {
     });
     var bn = arr.length;
     var bw = bn ? arr.filter(function (r) { return r.ret_net > 0; }).length / bn * 100 : null;
-    var ba = bn ? arr.reduce(function (s, r) { s + r.ret_net; return s; }, 0) / bn : null;
+    var ba = bn ? arr.reduce(function (s, r) { return s + r.ret_net; }, 0) / bn : null;
     return [label, bn, bw === null ? "-" : bw.toFixed(1) + "%", ba === null ? "-" : pctText_(ba)];
   }
 
