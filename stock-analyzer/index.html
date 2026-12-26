@@ -89,6 +89,36 @@
     #stockSuggestDropdown { box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14); width: max(100%, 310px); max-width: calc(100vw - 44px); }
     #addAlertBtn, #fetchQuoteBtn, #applyEntryBtn, #applyGuideSharesBtn, #applyPlanBtn { max-width: 100%; }
     .suggest-item.active { background-color: #eef2ff; }
+    /* [v17.1] 휴장일 배지 & 원칙 준수/이탈 R 비교 (390px 줄바꿈·가로 넘침 0px) */
+    #v17HolidayBadge,
+    #v17RuleRCompare {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      font-size: 12px;
+      line-height: 18px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 600;
+    }
+    #v17HolidayBadge[hidden] { display: none; }
+    #v17HolidayBadge[data-block-overheat="1"] {
+      background: #fef3c7;
+      border-color: #fcd34d;
+      color: #78350f;
+    }
+    #v17RuleRCompare {
+      margin-top: 8px;
+      background: #f1f5f9;
+      color: #1e293b;
+      font-variant-numeric: tabular-nums;
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -691,6 +721,7 @@
           </div>
         </div>
         <div id="tomorrowHolidayBanner" class="hidden rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-xs text-slate-700 font-semibold"></div>
+        <div id="v17HolidayBadge" hidden></div>
         <div id="tomorrowMarketBanner" class="hidden rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs text-sky-900 space-y-1.5"></div>
         <div id="tomorrowStatus" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
           버튼을 누르면 오늘 시장 온도와 차트·수급·뉴스·공시·기업정보를 종합해 내일장 유망주 5종목을 분석합니다.
@@ -1381,6 +1412,7 @@
                 <p id="evBrokenAvg" class="text-sm font-extrabold text-rose-700">-</p>
               </div>
             </div>
+            <div id="v17RuleRCompare">원칙 준수 평균 - · 이탈 평균 -</div>
             <div id="logList" class="space-y-2.5 max-h-72 overflow-y-auto"></div>
           </div>
         </div>
@@ -6625,6 +6657,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         renderTomorrowList(Object.assign({}, data, { items: tomorrowDataCache }));
         recordTomorrowPerf(tomorrowDataCache, data);
         enrichTomorrowAtr(tomorrowDataCache);
+        document.dispatchEvent(new CustomEvent("v17:tomorrowLoaded", { detail: { market: data.market, isHoliday: data.isHoliday, holidayName: data.holidayName, dataDate: data.dataDate, marketStatus: data.marketStatus, todayKst: data.todayKst, isTradingDay: data.isTradingDay } }));
 
         if (statusEl) {
           const candText = (data.stats && data.stats.candidateCount) ? ` (후보 ${data.stats.candidateCount}종목 중)` : "";
@@ -7458,6 +7491,172 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
     });
     window.__v15Refresh = function () { refreshSummary(); refreshGuidePanel(); loadRegime(); renderLedger(); };
   })();
+  </script>
+
+  <script>
+    // [v17.1] 최소 추가 블록 — 기존 localStorage / enforceVerdictLock / syncQuoteFields / DART_CORP_CACHE 미변경
+    (function () {
+      const V17_STORAGE_KEY = "ai_stock_principle_workbench_v1";
+
+      function evalMarketBadgeState(detail) {
+        const m = (detail && detail.market) || {};
+        const status = String(m.marketStatus || (detail && detail.marketStatus) || "").toUpperCase();
+        const isHoliday = !!(detail && detail.isHoliday) || !!m.isHoliday;
+        const holidayName = String((detail && detail.holidayName) || m.holidayName || "").trim();
+        const tradedAt = String((m.kospi && m.kospi.tradedAt) || (detail && detail.dataDate) || "").slice(0, 10);
+        const kstDay = (detail && typeof detail.kstDay === "number")
+          ? detail.kstDay
+          : new Date(Date.now() + 9 * 3600 * 1000).getUTCDay();
+        const isWeekend = kstDay === 0 || kstDay === 6;
+
+        if (isHoliday || isWeekend) {
+          const label = holidayName || (isWeekend ? "주말" : "휴장일");
+          const refTxt = tradedAt ? `직전 영업일(${tradedAt}) 종가 기준` : "직전 영업일 종가 기준";
+          return { mode: "CLOSED_HOLIDAY", blockOverheat: true, label, refTxt, tradedAt, text: `${label} · ${refTxt} (시간외·장전 과열 해석 차단)` };
+        }
+        if (status === "OPEN") {
+          return { mode: "OPEN", blockOverheat: false, label: "", refTxt: "", tradedAt, text: `장중 실시간 기준${tradedAt ? ` (${tradedAt})` : ""}` };
+        }
+        const refTxt = tradedAt ? `직전 영업일(${tradedAt}) 종가 기준` : "장마감 종가 기준";
+        return { mode: "CLOSE", blockOverheat: true, label: "", refTxt, tradedAt, text: `장마감 · ${refTxt} (시간외 과열 해석 차단)` };
+      }
+
+      function isHolidayBannerShown() {
+        const b = document.getElementById("tomorrowHolidayBanner");
+        return !!(b && !b.classList.contains("hidden") && String(b.textContent || "").trim());
+      }
+
+      function renderV17HolidayBadge(detail) {
+        const el = document.getElementById("v17HolidayBadge");
+        if (!el) return null;
+        const st = evalMarketBadgeState(detail);
+        let text = st.text;
+        if (st.mode === "CLOSED_HOLIDAY" && isHolidayBannerShown()) {
+          // 기존 휴장 배너가 휴장일·기준일을 이미 표시하므로 중복 문구를 빼고 해석 차단만 짧게 보강
+          text = "🚫 시간외·장전 과열 해석 차단 — 휴장일에는 시간외·장전 호가 등락을 신호로 보지 않습니다";
+        }
+        el.textContent = text;
+        el.dataset.marketMode = st.mode;
+        el.dataset.blockOverheat = st.blockOverheat ? "1" : "0";
+        el.hidden = false;
+        return st;
+      }
+
+      function calcRecordR(rec) {
+        if (!rec || rec.outcomePct === undefined || rec.outcomePct === null || rec.outcomePct === "") {
+          return { r: null, hasRefPrice: false, source: "none" };
+        }
+        const pct = Number(rec.outcomePct);
+        if (!Number.isFinite(pct)) return { r: null, hasRefPrice: false, source: "invalid" };
+        const snap = rec.snapshot || null;
+        const refPrice = snap ? Number(snap.refPrice) : 0;
+        const stopPrice = snap ? Number(snap.stop) : 0;
+        if (refPrice > 0 && stopPrice > 0 && refPrice !== stopPrice) {
+          const riskPct = (Math.abs(refPrice - stopPrice) / refPrice) * 100;
+          if (riskPct > 0 && Number.isFinite(riskPct)) {
+            return { r: Number((pct / riskPct).toFixed(2)), hasRefPrice: true, source: "snapshot.refPrice" };
+          }
+        }
+        if (rec.rMultiple !== undefined && rec.rMultiple !== null && Number.isFinite(Number(rec.rMultiple))) {
+          return { r: Number(Number(rec.rMultiple).toFixed(2)), hasRefPrice: false, source: "rMultiple" };
+        }
+        return { r: null, hasRefPrice: false, source: "missing_refPrice" };
+      }
+
+      function summarizeRuleRFromLogs(logs) {
+        const followed = [];
+        const broken = [];
+        let missingRefPriceCount = 0;
+        (Array.isArray(logs) ? logs : []).forEach((rec) => {
+          const res = calcRecordR(rec);
+          if (res.source === "missing_refPrice") missingRefPriceCount += 1;
+          if (res.r === null || !Number.isFinite(res.r)) return;
+          if (rec.followed === true) followed.push(res.r);
+          else if (rec.followed === false) broken.push(res.r);
+        });
+        const avg = (arr) => arr.length ? Number((arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(2)) : null;
+        return {
+          followedAvg: avg(followed),
+          brokenAvg: avg(broken),
+          followedCount: followed.length,
+          brokenCount: broken.length,
+          missingRefPriceCount: missingRefPriceCount
+        };
+      }
+
+      function loadV17Logs() {
+        try {
+          const raw = localStorage.getItem(V17_STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return (parsed && Array.isArray(parsed.logs)) ? parsed.logs : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function fmtR(v) {
+        return (v === null || !Number.isFinite(v)) ? "-" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}R`;
+      }
+
+      function renderV17RuleRCompare(logsArg) {
+        const el = document.getElementById("v17RuleRCompare");
+        if (!el) return null;
+        const logs = Array.isArray(logsArg) ? logsArg : loadV17Logs();
+        const sum = summarizeRuleRFromLogs(logs);
+        let text = `원칙 준수 평균 ${fmtR(sum.followedAvg)} · 이탈 평균 ${fmtR(sum.brokenAvg)}`;
+        if (sum.followedCount || sum.brokenCount) {
+          text += ` (준수 ${sum.followedCount}건 · 이탈 ${sum.brokenCount}건)`;
+        }
+        if (sum.missingRefPriceCount > 0) {
+          text += ` · 기준가 없어 R 제외 ${sum.missingRefPriceCount}건`;
+        }
+        el.textContent = text;
+        return sum;
+      }
+
+      function scheduleRuleRCompare() {
+        setTimeout(() => renderV17RuleRCompare(), 0);
+      }
+
+      function initV17RuleRCompare() {
+        renderV17RuleRCompare();
+        const list = document.getElementById("logList");
+        if (list && typeof MutationObserver === "function") {
+          new MutationObserver(scheduleRuleRCompare).observe(list, { childList: true });
+        }
+      }
+
+      document.addEventListener("v17:tomorrowLoaded", (e) => renderV17HolidayBadge(e.detail || {}));
+      window.addEventListener("storage", (e) => {
+        if (!e.key || e.key === V17_STORAGE_KEY) renderV17RuleRCompare();
+      });
+      document.addEventListener("change", (e) => {
+        const t = e.target;
+        if (t && t.classList && (t.classList.contains("log-follow-check") || t.classList.contains("log-outcome-input") || t.classList.contains("log-bench-input"))) {
+          scheduleRuleRCompare();
+        }
+      });
+      document.addEventListener("click", (e) => {
+        const t = e.target;
+        if (t && t.classList && t.classList.contains("delete-log-btn")) scheduleRuleRCompare();
+      });
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initV17RuleRCompare);
+      } else {
+        initV17RuleRCompare();
+      }
+
+      // 검증·재사용용 읽기 전용 헬퍼
+      window.__v17 = {
+        storageKey: V17_STORAGE_KEY,
+        evalMarketBadgeState: evalMarketBadgeState,
+        renderV17HolidayBadge: renderV17HolidayBadge,
+        calcRecordR: calcRecordR,
+        summarizeRuleRFromLogs: summarizeRuleRFromLogs,
+        renderV17RuleRCompare: renderV17RuleRCompare
+      };
+    })();
   </script>
 
 </body>
