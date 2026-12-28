@@ -418,7 +418,10 @@
           <div id="fundamentalsCard" class="card p-5 space-y-3 hidden">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 class="text-base font-bold text-slate-900">📊 공식 재무·공시 자동 점검</h2>
-              <span id="fundSourceBadge" class="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold whitespace-nowrap">네이버 금융</span>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span id="fundVerifyBadge" class="hidden inline-block px-2 py-0.5 rounded-full border text-[11px] font-bold whitespace-nowrap"></span>
+                <span id="fundSourceBadge" class="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold whitespace-nowrap">네이버 금융</span>
+              </div>
             </div>
             <div id="fundDartBadge" class="text-[11px] leading-relaxed rounded-lg px-2.5 py-1.5 bg-slate-50 border border-slate-200 text-slate-600 break-words"></div>
             <div id="fundamentalsBody" class="space-y-3 text-xs min-w-0"></div>
@@ -2980,6 +2983,67 @@
       return `${n.toFixed(2)}${suffix}`;
     }
 
+    // [v17.2] F2: 공식 재무·공시 검증 상태 배지 (estimate=목록 제공 가정치 / verified=공식 확인)
+    function setFundVerifyBadge(mode) {
+      const badge = $("fundVerifyBadge");
+      if (!badge) return;
+      badge.classList.remove("hidden", "bg-amber-100", "text-amber-900", "border-amber-300", "bg-emerald-100", "text-emerald-800", "border-emerald-300");
+      if (mode === "estimate") {
+        badge.textContent = "가정치 — 목록 제공 재무(공식 시세·공시 미확인)";
+        badge.classList.add("bg-amber-100", "text-amber-900", "border-amber-300");
+      } else if (mode === "verified") {
+        badge.textContent = "공식 재무·공시 확인됨";
+        badge.classList.add("bg-emerald-100", "text-emerald-800", "border-emerald-300");
+      } else {
+        badge.textContent = "";
+        badge.classList.add("hidden");
+      }
+    }
+
+    // [v17.2] F2: 목록(테마·가치투자·내일장) [원칙 판독] 직후 — 목록 제공 재무로 카드 표시 + '가정치' 노란 배지
+    function showListEstimateFundamentals(item, fundObj) {
+      try {
+        const f = Object.assign({ ok: true, period: "최근 실적", unit: "억원" }, fundObj || (item && item.fundamentals) || {});
+        f.ok = true;
+        renderFundamentals({
+          ok: true, __estimate: true, fundamentals: f,
+          disclosures: (item && item.disclosures) || [], dartDisclosures: [], dartStatus: ""
+        });
+        setFundVerifyBadge("estimate");
+      } catch (e) {}
+    }
+
+    // [v17.2] F2: 공식 시세 ?q=<code> 자동 1회 호출 — 진행 중이거나 직전 30초 내 실패한 종목은 생략
+    function startListAutoQuote(item) {
+      const codeKey = String((item && item.code) || "").trim().toUpperCase();
+      if (!codeKey) return;
+      if (!window.__autoQuoteFailMap) window.__autoQuoteFailMap = {};
+      const lastFail = Number(window.__autoQuoteFailMap[codeKey]) || 0;
+      const within30s = lastFail > 0 && (Date.now() - lastFail) < 30 * 1000;
+      if (window.__autoQuoteInFlight || within30s) return;
+      if (typeof window.__fetchQuoteAndAnalyze !== "function") return;
+      window.__autoQuoteInFlight = true;
+      Promise.resolve(window.__fetchQuoteAndAnalyze({ codeOverride: item.code, preservePlan: true, silent: true }))
+        .then((res) => { if (!res || !res.ok) markListAutoQuoteFail(codeKey); })
+        .catch(() => markListAutoQuoteFail(codeKey))
+        .finally(() => { window.__autoQuoteInFlight = false; });
+    }
+    function markListAutoQuoteFail(codeKey) {
+      if (!window.__autoQuoteFailMap) window.__autoQuoteFailMap = {};
+      if (codeKey) window.__autoQuoteFailMap[codeKey] = Date.now();
+      setFundVerifyBadge("estimate");
+      const qBox = $("quoteStatusBox");
+      if (qBox) {
+        let note = qBox.querySelector ? qBox.querySelector(".list-auto-quote-fail-note") : null;
+        if (!note) {
+          note = document.createElement("div");
+          note.className = "list-auto-quote-fail-note mt-1.5 text-[11px] font-semibold text-amber-900";
+          qBox.appendChild(note);
+        }
+        note.textContent = "공식 재무·공시를 불러오지 못했습니다 — [🔍 시세 불러와서 분석]을 눌러 주세요";
+      }
+    }
+
     function clearFundamentalsCard() {
       const card = $("fundamentalsCard");
       const body = $("fundamentalsBody");
@@ -2989,11 +3053,18 @@
       if (body) body.innerHTML = "";
       if (dartBadge) dartBadge.textContent = "";
       if (autoNote) autoNote.remove();
+      setFundVerifyBadge(null);
+      window.__appliedPlanSource = null;
+      window.__appliedPlan = null;
     }
 
 
     window.__latestQuoteData = null;
     window.__themeLeaderData = null;
+    window.__appliedPlanSource = null;
+    window.__appliedPlan = null;
+    window.__autoQuoteInFlight = false;
+    window.__autoQuoteFailMap = {};
 
     function getFundamentalRiskFlags(data) {
       if (!data) return [];
@@ -3242,6 +3313,8 @@
         body.innerHTML = `<div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-600">재무·공시 정보를 불러오지 못했습니다. 시세는 정상 반영되었습니다.</div>`;
         return;
       }
+      // [v17.2] F2: 배지 — 목록 제공 재무(__estimate)면 노란 '가정치', 공식 응답이면 녹색 '확인됨'
+      setFundVerifyBadge(data && data.__estimate ? "estimate" : "verified");
 
       const sourceLabel = f.sourceLabel || "네이버 금융";
       srcBadge.textContent = sourceLabel;
@@ -4071,7 +4144,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
     }
 
     // [v13] 종목 전환 시 가격·수량 일괄 동기화
-    function applyConfirmedQuote({ code, name, displayName, currency, price, plan, forceSync, quoteData }) {
+    function applyConfirmedQuote({ code, name, displayName, currency, price, plan, forceSync, quoteData, preservePlan }) {
       const codeU = String(code || "").trim().toUpperCase();
       const prevCode = String(window.__activeStockCode || "").trim().toUpperCase();
       const isSameStock = Boolean(codeU && prevCode && codeU === prevCode) && !forceSync;
@@ -4092,18 +4165,22 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         window.__latestQuoteData = quoteData;
         window.__themeLeaderData = null;
       }
-      if (syncAll) {
-        $("entryPrice").value = px;
-        $("targetPrice").value = plan.target1;
-        $("stopPrice").value = plan.stop;
-        const cap = Number($("totalCapital").value) || 0;
-        const sizing = computeGuideSizing(px, plan.stop, cap);
-        $("shares").value = sizing.recShares > 0 ? sizing.recShares : "";
-      } else {
-        if (!(Number($("entryPrice").value) > 0)) $("entryPrice").value = px;
-        if (!(Number($("targetPrice").value) > 0)) $("targetPrice").value = plan.target1;
-        if (!(Number($("stopPrice").value) > 0)) $("stopPrice").value = plan.stop;
-        if (!(Number($("shares").value) > 0)) setRecommendSharesForCurrent();
+      // [v17.2] F2: preservePlan=true — 목록에서 적용한 플랜(entryPrice/targetPrice/stopPrice)은 유지하고
+      //              currentPrice·종목명·통화·quoteData(공식 시세)는 정상 갱신한다
+      if (!preservePlan) {
+        if (syncAll) {
+          $("entryPrice").value = px;
+          $("targetPrice").value = plan.target1;
+          $("stopPrice").value = plan.stop;
+          const cap = Number($("totalCapital").value) || 0;
+          const sizing = computeGuideSizing(px, plan.stop, cap);
+          $("shares").value = sizing.recShares > 0 ? sizing.recShares : "";
+        } else {
+          if (!(Number($("entryPrice").value) > 0)) $("entryPrice").value = px;
+          if (!(Number($("targetPrice").value) > 0)) $("targetPrice").value = plan.target1;
+          if (!(Number($("stopPrice").value) > 0)) $("stopPrice").value = plan.stop;
+          if (!(Number($("shares").value) > 0)) setRecommendSharesForCurrent();
+        }
       }
       registerStockPoolItems([{ name: name || displayName, code: codeU, market: (quoteData && quoteData.market) || "" }]);
       window.__focusClearedPrev = "";
@@ -4938,6 +5015,12 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       updateAnalyzer();
       updateRedTeamPrompt();
       saveState();
+      // [v17.2] F2: 목록 제공 재무 가정치 배지 + 공식 ?q=<code> 자동 1회 (플랜 유지)
+      window.__appliedPlan = plan;
+      window.__appliedPlanSource = "list";
+      window.__latestQuoteData = null;
+      if (typeof showListEstimateFundamentals === "function") showListEstimateFundamentals(item, fundObj);
+      if (typeof startListAutoQuote === "function") startListAutoQuote(item);
       if (window.innerWidth < 1024 && $("actionGuideCard")) {
         $("actionGuideCard").scrollIntoView({ behavior: "smooth", block: "start" });
       }
@@ -4995,6 +5078,12 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       updateAnalyzer();
       updateRedTeamPrompt();
       saveState();
+      // [v17.2] F2: 목록 제공 재무 가정치 배지 + 공식 ?q=<code> 자동 1회 (플랜 유지)
+      window.__appliedPlan = plan;
+      window.__appliedPlanSource = "list";
+      window.__latestQuoteData = null;
+      if (typeof showListEstimateFundamentals === "function") showListEstimateFundamentals(leader, fundObj);
+      if (typeof startListAutoQuote === "function") startListAutoQuote(leader);
 
       if (window.innerWidth < 1024 && $("actionGuideCard")) {
         $("actionGuideCard").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -5063,9 +5152,13 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         box.innerHTML = html;
       }
 
-      // 단일 종목 시세 자동 조회 & 분석
-      async function fetchQuoteAndAnalyze() {
-        let q = ($("stockName").value || "").trim();
+      // 단일 종목 시세 자동 조회 & 분석 (opts: { codeOverride, preservePlan, silent })
+      async function fetchQuoteAndAnalyze(opts) {
+        const cfg = opts || {};
+        const silent = Boolean(cfg.silent);
+        // [v17.2] F2: 목록에서 적용한 플랜(entryPrice/targetPrice/stopPrice)은 공식 시세 조회로 덮어쓰지 않는다
+        const preservePlan = Boolean(cfg.preservePlan || window.__appliedPlanSource === "tomorrow" || window.__appliedPlanSource === "list");
+        let q = (cfg.codeOverride || $("stockName").value || "").trim();
         if (!q && window.__focusClearedPrev) {
           q = window.__focusClearedPrev;
           window.__focusClearedPrev = "";
@@ -5073,16 +5166,14 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           if ($("clearStockNameBtn")) $("clearStockNameBtn").classList.remove("hidden");
         }
         if (!q) {
-          showToast("종목명 또는 티커를 입력해 주세요.");
-          $("stockName").focus();
-          return;
+          if (!silent) { showToast("종목명 또는 티커를 입력해 주세요."); $("stockName").focus(); }
+          return { ok: false, error: "empty_query" };
         }
         const query = normalizeQuoteQuery(q);
         const btn = $("fetchQuoteBtn");
-        const prevText = btn.textContent;
-        btn.disabled = true;
-        btn.textContent = "조회 중…";
-        setQuoteStatus(`<strong>${q}</strong> 시세를 조회하고 있습니다…`, "info");
+        const prevText = btn ? btn.textContent : "";
+        if (btn && !silent) { btn.disabled = true; btn.textContent = "조회 중…"; }
+        if (!silent) setQuoteStatus(`<strong>${q}</strong> 시세를 조회하고 있습니다…`, "info");
 
         try {
           const res = await fetch(`${QUOTE_PROXY_URL}?q=${encodeURIComponent(query)}`);
@@ -5090,9 +5181,8 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           const data = await res.json();
           if (!data || !data.ok) {
             const msg = (data && data.error) ? data.error : `종목을 찾을 수 없습니다: ${q}`;
-            setQuoteStatus(msg, "error");
-            showToast(msg);
-            return;
+            if (!silent) { setQuoteStatus(msg, "error"); showToast(msg); }
+            return { ok: false, error: msg };
           }
 
           const currency = data.currency === "USD" ? "USD" : "KRW";
@@ -5106,16 +5196,18 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           window.__forceResync = false;
           const isSameStock = Boolean(codeStr && prevCode && codeStr === prevCode) && !forceResync;
 
-          // [v13] 새 종목(코드 변경)이면 이전 종목 상태·가격·수량을 일괄 초기화
-          if (!isSameStock) resetStockForSwitch();
+          // [v13] 새 종목(코드 변경)이면 이전 종목 상태·가격·수량을 일괄 초기화 — 목록 플랜 보존 중에는 초기화하지 않음
+          if (!isSameStock && !preservePlan) resetStockForSwitch();
 
           const plan = computeOptimalPlan(price, currency, data);
           // [v13] 현재가·진입가·목표가·손절가·수량을 같은 종목 기준으로 일괄 동기화
+          // [v17.2] preservePlan=true 면 currentPrice·quoteData(차트)·재무·공시·눌림목 박스는 갱신하되
+          //         entryPrice·targetPrice·stopPrice·shares 는 목록 플랜을 유지한다
           const syncInfo = applyConfirmedQuote({
             code: codeStr, name: data.name, displayName, currency, price, plan,
-            forceSync: !isSameStock, quoteData: data
+            forceSync: !isSameStock, quoteData: data, preservePlan
           });
-          const autoSetMsg = syncInfo.syncedAll;
+          const autoSetMsg = syncInfo.syncedAll && !preservePlan;
 
           const changeSign = change > 0 ? "▲" : change < 0 ? "▼" : "";
           const changeColor = change > 0 ? "text-rose-600" : change < 0 ? "text-blue-600" : "text-slate-600";
@@ -5129,37 +5221,40 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
             data.market || "",
             `${priceStr} (<span class="font-bold ${changeColor}">${changeSign}${absChangeStr}, ${pctStr}</span>)`,
             data.marketStatus === "CLOSE" ? "장 마감 종가" : (data.marketStatus || ""),
+            preservePlan ? "목록 플랜 유지(진입·목표·손절)" : "",
             data.warning ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">${data.warning}</span>` : ""
           ].filter(Boolean);
 
           setQuoteStatus(parts.join(" · "), data.warning ? "warn" : "info");
           renderFundamentals(data);
+          setFundVerifyBadge("verified");
           applyFundamentalSuggestion(data);
           if (typeof window.__v11OnQuoteLoaded === "function") window.__v11OnQuoteLoaded(data);
           updateAnalyzer();
           updateRedTeamPrompt();
           saveState();
 
-          if (autoSetMsg) {
-            showToast("최적 목표가·손절가를 현재가 기준으로 자동 설정했습니다. 직접 수정할 수 있습니다.");
-          } else {
-            showToast(`${displayName} 시세를 반영했습니다.`);
+          if (!silent) {
+            if (autoSetMsg) {
+              showToast("최적 목표가·손절가를 현재가 기준으로 자동 설정했습니다. 직접 수정할 수 있습니다.");
+            } else {
+              showToast(`${displayName} 시세를 반영했습니다.`);
+            }
+            if (window.innerWidth < 1024 && $("actionGuideCard")) {
+              $("actionGuideCard").scrollIntoView({ behavior: "smooth", block: "start" });
+            }
           }
-
-          if (window.innerWidth < 1024 && $("actionGuideCard")) {
-            $("actionGuideCard").scrollIntoView({ behavior: "smooth", block: "start" });
-          }
+          return { ok: true, data };
         } catch (err) {
           const netMsg = "시세를 불러오지 못했습니다. 인터넷 연결을 확인하거나 현재가·목표가·손절가를 직접 입력해 주세요.";
-          setQuoteStatus(netMsg, "error");
-          showToast(netMsg);
+          if (!silent) { setQuoteStatus(netMsg, "error"); showToast(netMsg); }
+          return { ok: false, error: netMsg };
         } finally {
-          btn.disabled = false;
-          btn.textContent = prevText;
+          if (btn && !silent) { btn.disabled = false; btn.textContent = prevText; }
         }
       }
 
-      $("fetchQuoteBtn").addEventListener("click", fetchQuoteAndAnalyze);
+      $("fetchQuoteBtn").addEventListener("click", () => fetchQuoteAndAnalyze());
       window.__fetchQuoteAndAnalyze = fetchQuoteAndAnalyze;
 
       // [v14] 상단 공유하기: 모바일 시스템 공유 시트 → 미지원/오류 시 링크 복사 + 토스트
@@ -6031,10 +6126,39 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
     function fmtPct(v) { const n = Number(v) || 0; return (n >= 0 ? "+" : "") + n.toFixed(1) + "%"; }
 
     // ATR(14) 우선, 없으면 당일 고저폭 간이값으로 계획 산출
+    // [v17.2] F1: 서버 plan(item.plan)이 있으면 그대로 사용(카드 표시 = 적용 플랜), 없을 때만 로컬 계산
     function tomorrowPlan(item, atr, atrLabel) {
-      const price = Number(item.price) || 0;
+      const price = Number(item && item.price) || 0;
       if (!price) return null;
-      const pd = item.priceData || {};
+      const pd = (item && item.priceData) || {};
+      const currency = "KRW";
+      const tick = (v) => (typeof roundToTick === "function") ? roundToTick(v, currency) : Math.round(Number(v) || 0);
+      const sp = (item && item.plan && typeof item.plan === "object") ? item.plan : null;
+      if (sp) {
+        const pick = (a, b) => (a !== undefined && a !== null) ? a : b;
+        const t1 = pick(sp.t1, sp.target1);
+        const t2 = pick(sp.t2, sp.target2);
+        const t3 = pick(sp.t3, sp.target3);
+        const atrServer = pick(sp.atr14, sp.atr);
+        const t1v = pick(t1, price * 1.15);
+        const t2v = pick(t2, t1v);
+        const t3v = pick(t3, t2v);
+        return {
+          entry1: tick(pick(sp.entry1, price)),
+          entry2: tick(pick(sp.entry2, price)),
+          stop: tick(pick(sp.stop, price * 0.93)),
+          target1: tick(t1v),
+          target2: tick(t2v),
+          target3: tick(t3v),
+          gapAbandon: tick(pick(sp.gapAbandon, price * 1.03)),
+          atr: tick(atrServer || 0),
+          atrLabel: sp.atrLabel || atrLabel || "ATR14",
+          high20: Number(sp.high20 != null ? sp.high20 : pd.high20) || 0,
+          entryHigh: tick(pick(sp.entryHigh, price * 1.01)),
+          resistanceCapped: Boolean(sp.resistanceCapped),
+          atrSource: "server"
+        };
+      }
       const dayRange = Math.max(0, (Number(pd.high) || 0) - (Number(pd.low) || 0));
       const atrVal = (atr && atr > 0) ? atr : Math.max(dayRange, price * 0.02);
       const label = (atr && atr > 0) ? (atrLabel || "ATR14") : "간이 ATR(당일 고저폭)";
@@ -6043,19 +6167,28 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       const risk = price - stop;
       const ma5 = Number(pd.ma5) || 0;
       const entry2 = Math.max(stop + risk * 0.3, Math.min(price - 0.7 * atrVal, ma5 > 0 && ma5 < price ? ma5 : price - 0.7 * atrVal));
-      return { entry1: Math.round(price), entry2: Math.round(entry2), stop: Math.round(stop),
-        target1: Math.round(price + 1.5 * risk), target2: Math.round(price + 2.4 * risk), target3: Math.round(price + 3.5 * risk),
-        gapAbandon: Math.round(price * 1.03), atr: Math.round(atrVal), atrLabel: label, high20: Number(pd.high20) || 0 };
+      return {
+        entry1: tick(price), entry2: tick(entry2), stop: tick(stop),
+        target1: tick(price + 1.5 * risk), target2: tick(price + 2.4 * risk), target3: tick(price + 3.5 * risk),
+        gapAbandon: tick(price * 1.03), atr: tick(atrVal), atrLabel: label, high20: Number(pd.high20) || 0,
+        entryHigh: tick(price * 1.01), resistanceCapped: false, atrSource: "local"
+      };
     }
     function tomorrowPlanHtml(item, atr, atrLabel) {
       const plan = tomorrowPlan(item, atr, atrLabel);
       if (!plan) return "";
       const price = plan.entry1;
+      const entry1Text = (plan.entryHigh && plan.entryHigh > plan.entry1)
+        ? `${fmtWon(plan.entry1)}~${fmtWon(plan.entryHigh)} (종가 기준 +1% 밴드)`
+        : `${fmtWon(plan.entry1)}(50%, 종가 기준)`;
       const resist = (plan.high20 > price && plan.high20 < plan.target1) ? ` · 20일 고점 저항 ${fmtWon(plan.high20)} 먼저 확인` : "";
+      const capLine = plan.resistanceCapped
+        ? `<br><span class="font-bold text-amber-800">20일 고점 저항 ${fmtWon(plan.high20)}에서 1차 목표 제한</span>`
+        : "";
       return `<div class="rounded-lg border border-violet-200 bg-violet-50/70 px-2.5 py-2 text-[11px] leading-relaxed text-violet-950">
         <span class="font-extrabold">🎯 진입·목표 계획 (${escTomorrow(plan.atrLabel)} ${fmtWon(plan.atr)}, ${fmtPct(plan.atr / price * 100).replace("+", "")})</span><br>
-        1차 진입 ${fmtWon(plan.entry1)}(50%, 종가 기준) · 2차 눌림 ${fmtWon(plan.entry2)}(50%) · 손절 ${fmtWon(plan.stop)} (${fmtPct((plan.stop / price - 1) * 100)}, 1.5×ATR)<br>
-        1차 목표 ${fmtWon(plan.target1)} (${fmtPct((plan.target1 / price - 1) * 100)}, 40% 익절) · 2차 ${fmtWon(plan.target2)} (${fmtPct((plan.target2 / price - 1) * 100)}, 40%) · 3차 ${fmtWon(plan.target3)} (${fmtPct((plan.target3 / price - 1) * 100)}, 20%)${resist}<br>
+        1차 진입 ${entry1Text} · 2차 눌림 ${fmtWon(plan.entry2)}(50%) · 손절 ${fmtWon(plan.stop)} (${fmtPct((plan.stop / price - 1) * 100)}, 1.5×ATR)<br>
+        1차 목표 ${fmtWon(plan.target1)} (${fmtPct((plan.target1 / price - 1) * 100)}, 40% 익절) · 2차 ${fmtWon(plan.target2)} (${fmtPct((plan.target2 / price - 1) * 100)}, 40%) · 3차 ${fmtWon(plan.target3)} (${fmtPct((plan.target3 / price - 1) * 100)}, 20%)${resist}${capLine}<br>
         <span class="font-bold text-rose-700">내일 시가 ${fmtWon(plan.gapAbandon)} 이상(+3% 갭상승)이면 추격 포기</span> — 눌림 확인 후 재검토하세요. (제안값, 수익 보장 아님)
       </div>`;
     }
@@ -6065,6 +6198,8 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
         if (!item.code) continue;
+        // [v17.2] F1: 서버 plan이 있는 항목은 불필요한 ?q= 호출·ATR 재계산을 생략
+        if (item.plan && typeof item.plan === "object") continue;
         let atr = 0;
         const hit = cache[item.code];
         if (hit && Date.now() - hit.t < 6 * 60 * 60 * 1000 && hit.atr > 0) {
@@ -6124,6 +6259,27 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       const a = (prev.items || []), b = (rec.items || []);
       return a.length > 0 && a.length === b.length && b.every((x, i) => x.code === a[i].code && Number(x.price) === Number(a[i].price));
     }
+    // [v17.2] F3: 서버 plan(t1/t2/t3/atr14/entryHigh) → 프런트 plan 필드(target1~3/atr) 매핑
+    function normalizeServerPlan(it) {
+      const base = tomorrowPlan(it, 0) || {};
+      const sp = it && it.plan;
+      if (!sp || typeof sp !== "object") return Object.keys(base).length ? base : null;
+      const e1 = Number(sp.entry1 || base.entry1 || (it && it.price)) || 0;
+      return Object.assign({}, base, sp, {
+        entry1: e1,
+        entryHigh: Number(sp.entryHigh || base.entryHigh || Math.round(e1 * 1.01)) || 0,
+        entry2: Number(sp.entry2 != null ? sp.entry2 : base.entry2) || 0,
+        stop: Number(sp.stop != null ? sp.stop : base.stop) || 0,
+        target1: Number(sp.target1 != null ? sp.target1 : (sp.t1 != null ? sp.t1 : base.target1)) || 0,
+        target2: Number(sp.target2 != null ? sp.target2 : (sp.t2 != null ? sp.t2 : base.target2)) || 0,
+        target3: Number(sp.target3 != null ? sp.target3 : (sp.t3 != null ? sp.t3 : base.target3)) || 0,
+        atr: Number(sp.atr != null ? sp.atr : (sp.atr14 != null ? sp.atr14 : base.atr)) || 0,
+        atrLabel: sp.atrLabel || base.atrLabel || "ATR14",
+        gapAbandon: Number(sp.gapAbandon != null ? sp.gapAbandon : (base.gapAbandon || Math.round(e1 * 1.03))) || 0,
+        resistanceCapped: Boolean(sp.resistanceCapped),
+        atrSource: "server"
+      });
+    }
     function recordTomorrowPerf(items, data) {
       const date = tomorrowSelectionDateFrom(data);
       tomorrowSelectionDate = date;
@@ -6138,7 +6294,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           price: settled && old.price ? old.price : (Number(it.price) || 0),
           score: Number(it.score) || 0, theme: it._themeName || tomorrowThemeName(it),
           practical: !!it._practical,
-          plan: settled && old.plan ? old.plan : (tomorrowPlan(it, 0) || old.plan || null),
+          plan: settled && old.plan ? old.plan : (normalizeServerPlan(it) || old.plan || null),
           nextOpen: old.nextOpen || "", nextHigh: old.nextHigh || "", nextLow: old.nextLow || "", nextClose: old.nextClose || "",
           nextDate: old.nextDate || "", autoFilled: !!old.autoFilled, manualFields: old.manualFields || [],
           nextVolume: old.nextVolume || 0, nextMa5: old.nextMa5 || 0, nextMa20: old.nextMa20 || 0,
@@ -6200,15 +6356,22 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       const d0 = days[0];
       const gapAbandon = plan ? Number(plan.gapAbandon) : entry1 * 1.03;
       if (d0.open && d0.open >= gapAbandon) return { status: "gap", label: "미진입(갭상승 포기)", ret: null, entry1, judgments: [] };
+      // [v17.2] F3: 1차 진입 밴드 entry1~entryHigh (entryHigh = 서버 plan.entryHigh || 종가 +1%)
+      const entryHi = (plan && Number(plan.entryHigh)) ? Number(plan.entryHigh) : Math.round(entry1 * 1.01);
       const entry2 = plan ? Number(plan.entry2) : 0;
       let stop = plan ? Number(plan.stop) : 0;
       const targets = plan ? [Number(plan.target1), Number(plan.target2), Number(plan.target3)] : [];
       const low0 = d0.low || Math.min(d0.open || d0.close, d0.close || d0.open);
-      const fill1 = low0 <= entry1;
+      const fill1 = low0 <= entryHi;
+      if (!fill1) return { status: "none", label: "미진입(1차 밴드 터치 없음)", ret: null, entry1, entryHi, entry2, targets, stop, judgments: [] };
+      // p1 = 시가 ≤ entryHigh ? max(시가, entry1) : entryHigh
+      const p1 = (d0.open && d0.open <= entryHi) ? Math.max(d0.open, entry1) : entryHi;
       const fill2 = !!(entry2 && low0 <= entry2);
-      if (!fill1) return { status: "none", label: "미진입(1차 터치 없음)", ret: null, entry1, entry2, targets, stop, judgments: [] };
-      const invested = (fill1 ? 0.5 : 0) + (fill2 ? 0.5 : 0);
-      const avgEntry = invested / ((fill1 ? 0.5 / entry1 : 0) + (fill2 ? 0.5 / entry2 : 0));
+      const w1 = 0.5;                     // 1차 진입은 시장가 밴드 체결 → 항상 0.5
+      const w2 = fill2 ? 0.5 : 0;
+      const invested = w1 + w2;           // position_weight
+      const totalCost = w1 * p1 + (fill2 ? w2 * entry2 : 0);
+      const avgEntry = invested > 0 ? totalCost / invested : p1;
       const fracs = [0.4, 0.4, 0.2];
       const targetHits = [false, false, false];
       let remaining = 1, proceeds = 0, stopHit = false, finished = false, lastClose = d0.close;
@@ -6249,10 +6412,13 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         }
       }
       const open = remaining > 0.0001;
-      const exitAvg = proceeds + (open ? remaining * lastClose : 0);
-      const ret = ((fill1 ? 0.5 * (exitAvg / entry1 - 1) : 0) + (fill2 ? 0.5 * (exitAvg / entry2 - 1) : 0)) / invested * 100;
-      return { status: stopHit ? "stop" : (open ? "holding" : "entered"), fill1, fill2, invested, avgEntry,
-        exitAvg, stopHit, targetHits, ret, entry1, entry2, targets, stop, judgments, open, daysTracked: days.length };
+      const exitAvg = proceeds + (open ? remaining * lastClose : 0); // 1주 기준 평균 청산가 (분할 합 1)
+      const totalProceeds = exitAvg * invested;                      // 포지션 전체 청산 대금
+      const round2 = v => Math.round(v * 100) / 100;
+      // [v17.2] F3: 조화평균 나눗셈 제거 — (청산대금/원금 − 1) 산술평균 수익률 − 비용 0.23%
+      const ret = totalCost > 0 ? round2((totalProceeds / totalCost - 1) * 100 - 0.23) : 0;
+      return { status: stopHit ? "stop" : (open ? "holding" : "entered"), fill1, fill2, w1, w2, invested, p1, totalCost, avgEntry,
+        exitAvg, stopHit, targetHits, ret, entry1, entryHi, entry2, targets, stop, judgments, open, daysTracked: days.length };
     }
     function renderTomorrowPerf() {
       const sumEl = $("tomorrowPerfSummary"), listEl = $("tomorrowPerfList");
@@ -6279,7 +6445,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       } else {
         sumEl.textContent = `기록 ${active.length}일치 저장됨. 선정일 다음 거래일에 [다음 거래일 자동 채우기]를 누르면 시가·고가·저가·종가가 채워지고, 1차·2차 진입가 터치 여부로 수익률이 계산됩니다.`;
       }
-      const note = `<div class="text-[10px] text-slate-500 leading-relaxed">계산 가정: 1차 진입 50% · 2차 진입 50% 분할, 목표 도달 시 40/40/20 익절. 종가 추세(마감 강도·5/20일선·거래량·양봉·평균 진입가 대비) 점수 3점 이상이면 '보유'로 보고 1차 목표분만 익절한 뒤 잔량을 다음 거래일로 이월해 최대 5거래일까지 추적하며, 1차 익절 후 손절가는 평균 진입가(본전)로 올립니다. 청산 판단이면 잔량을 그날 종가로 정리합니다. 일봉만으로는 터치 순서를 알 수 없어 <b>저가(진입·손절)가 고가(목표)보다 먼저</b> 온 것으로 보수적으로 계산하고, 시가가 선정일 종가 +3% 이상 갭상승이면 추격 포기로 미진입 처리합니다.</div>`;
+      const note = `<div class="text-[10px] text-slate-500 leading-relaxed"><b>화면 참고 시뮬레이션 — 공식 성적은 구글 시트 성적표 기준</b><br>계산 가정: 1차 진입 밴드(entry1~entryHigh, 종가 +1% 밴드) · w1=0.5 고정(시가 ≤ entryHigh면 max(시가, entry1), 아니면 entryHigh 체결) · 2차 눌림은 저가 ≤ entry2면 w2=0.5, 목표 도달 시 40/40/20 익절, 거래비용 <b>0.23%</b> 차감(산술평균 수익률). 종가 추세(마감 강도·5/20일선·거래량·양봉·평균 진입가 대비) 점수 3점 이상이면 '보유'로 보고 1차 목표분만 익절한 뒤 잔량을 다음 거래일로 이월해 최대 5거래일까지 추적하며, 1차 익절 후 손절가는 평균 진입가(본전)로 올립니다. 청산 판단이면 잔량을 그날 종가로 정리합니다. 일봉만으로는 터치 순서를 알 수 없어 <b>저가(진입·손절)가 고가(목표)보다 먼저</b> 온 것으로 보수적으로 계산하고, 시가가 선정일 종가 +3% 이상 갭상승이면 추격 포기로 미진입 처리합니다.</div>`;
       listEl.innerHTML = note + all.slice(-3).reverse().map(r => {
         const dup = isDuplicateSuspect(all, r);
         return `
@@ -6521,8 +6687,14 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           const overN = items.filter(x => x._themeOver).length;
           const pracN = items.filter(x => x._practical).length;
           const st = (data && data.stats) || {};
+          // [v17.2] F4: 추세제외(excludedTrendCount)·저항제외(excludedResistanceCount·excludedRRCount) 추가
+          const extraExcl = [];
+          if (st.excludedTrendCount !== undefined) extraExcl.push(`추세제외 ${st.excludedTrendCount}`);
+          if (st.excludedResistanceCount !== undefined) extraExcl.push(`저항제외 ${st.excludedResistanceCount}`);
+          if (st.excludedRRCount !== undefined) extraExcl.push(`손익비제외 ${st.excludedRRCount}`);
+          const extraExclTxt = extraExcl.length ? ` · ${extraExcl.join("·")}` : "";
           const statTxt = (st.scoredCount !== undefined)
-            ? ` (후보 ${st.candidateCount !== undefined ? st.candidateCount : "-"} → 채점 ${st.scoredCount} → 실전 ${st.practicalCount !== undefined ? st.practicalCount : pracN} · 제외: 추격 ${st.excludedChaseCount !== undefined ? st.excludedChaseCount : "-"}·유동성 ${st.excludedLiquidityCount !== undefined ? st.excludedLiquidityCount : "-"}·테마 ${st.excludedThemeCount !== undefined ? st.excludedThemeCount : "-"})`
+            ? ` (후보 ${st.candidateCount !== undefined ? st.candidateCount : "-"} → 채점 ${st.scoredCount} → 실전 ${st.practicalCount !== undefined ? st.practicalCount : pracN} · 제외: 추격 ${st.excludedChaseCount !== undefined ? st.excludedChaseCount : "-"}·유동성 ${st.excludedLiquidityCount !== undefined ? st.excludedLiquidityCount : "-"}·테마 ${st.excludedThemeCount !== undefined ? st.excludedThemeCount : "-"}${extraExclTxt})`
             : "";
           filterEl.innerHTML = `🛡️ <b>실전 후보 ${pracN}/${items.length}종목</b> — 서버에서 거래대금 30억원 미만·같은 테마 2종목 초과를 선정 단계에서 제외하고, 화면에서도 교차 확인했습니다.${escTomorrow(statTxt)} 테마 없는 종목은 묶음 제한 없이 개별 평가합니다.${(lowN || overN) ? ` 화면 교차확인 제외: 유동성 ${lowN}·테마 ${overN}종목.` : ""}`;
           filterEl.classList.remove("hidden");
@@ -6553,11 +6725,20 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
             ? `장강도 ${sc.intraday.score}/${sc.intraday.max} · 테마 ${sc.theme.score}/${sc.theme.max} · 수급 ${sc.supply.score}/${sc.supply.max} · 차트 ${sc.chart.score}/${sc.chart.max} · 뉴스·공시 ${sc.newsDisclosure.score}/${sc.newsDisclosure.max} · 기업 ${sc.company.score}/${sc.company.max}`
             : "";
           const preDeltaItem = Number(item.preMarketDelta) || 0;
+          const regimePen = Number(item.regimePenalty) || 0;
+          const riskPen = Number(item.riskPenalty) || 0;
           const baseScoreVal = Number(item.baseScore);
           const hasBaseScore = item.baseScore !== null && item.baseScore !== undefined && Number.isFinite(baseScoreVal);
-          const scoreBreakLine = (preDeltaItem !== 0 && hasBaseScore)
-            ? `<div class="text-[10px] text-emerald-800 font-bold whitespace-nowrap">${baseScoreVal} + 장전 ${preDeltaItem > 0 ? "+" : ""}${preDeltaItem} = ${Number(item.score) || 0}</div>`
-            : "";
+          // [v17.2] F4: base + 장전 ±N − 레짐 X − 리스크 Y = score
+          const hasScoreBreak = hasBaseScore && (preDeltaItem !== 0 || regimePen !== 0 || riskPen !== 0);
+          let scoreBreakLine = "";
+          if (hasScoreBreak) {
+            const sbParts = [String(baseScoreVal)];
+            if (preDeltaItem !== 0) sbParts.push(`+ 장전 ${preDeltaItem > 0 ? "+" : ""}${preDeltaItem}`);
+            if (regimePen !== 0) sbParts.push(`− 레짐 ${Math.abs(regimePen)}`);
+            if (riskPen !== 0) sbParts.push(`− 리스크 ${Math.abs(riskPen)}`);
+            scoreBreakLine = `<div class="text-[10px] text-emerald-800 font-bold whitespace-nowrap">${sbParts.join(" ")} = ${Number(item.score) || 0}</div>`;
+          }
 
           const newsLinkHtml = item.newsUrl
             ? ` <a href="${escTomorrow(item.newsUrl)}" target="_blank" rel="noopener" class="underline text-indigo-700 whitespace-nowrap">기사 보기 ↗</a>`
@@ -6661,8 +6842,20 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
 
         if (statusEl) {
           const candText = (data.stats && data.stats.candidateCount) ? ` (후보 ${data.stats.candidateCount}종목 중)` : "";
-          statusEl.className = "text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 font-semibold";
-          statusEl.textContent = `오늘 시장 온도와 종합 100점 기준 상위 ${tomorrowDataCache.length}종목을 선별했습니다.${candText}`;
+          // [v17.2] F4: 부분결과(partial)·장중 OPEN(잠정) 배너
+          const notices = [];
+          if (data.partial === true) {
+            notices.push(`⏳ 시간 예산으로 후보 일부만 평가됨(${tomorrowDataCache.length}/5) — 다시 불러오면 보완됩니다`);
+          }
+          if (data.marketStatus === "OPEN") {
+            notices.push("장중 조회 — 기준가는 현재가(잠정)이며 16:00 스냅샷이 공식 기록입니다");
+          }
+          const isWarn = notices.length > 0;
+          statusEl.className = isWarn
+            ? "text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold leading-relaxed"
+            : "text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 font-semibold";
+          statusEl.textContent = `오늘 시장 온도와 종합 100점 기준 상위 ${tomorrowDataCache.length}종목을 선별했습니다.${candText}` +
+            (isWarn ? ` · ${notices.join(" · ")}` : "");
         }
         const dataDateEl = $("tomorrowDataDate");
         if (updatedEl) {
@@ -6710,9 +6903,17 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         fundamentals: fundObj
       };
 
-      const plan = (typeof computeOptimalPlan === "function")
+      // [v17.2] F1: 카드의 서버 plan(item.plan)이 있으면 그 플랜을 그대로 적용 (entry1 / t1 / stop)
+      const hasServerPlan = Boolean(item.plan && typeof item.plan === "object");
+      const serverPlan = hasServerPlan ? item.plan : null;
+      const optPlan = (typeof computeOptimalPlan === "function")
         ? computeOptimalPlan(price, "KRW", window.__themeLeaderData)
         : { target1: Math.round(price * 1.15), stop: Math.round(price * 0.93) };
+      const entryVal = (hasServerPlan && Number(serverPlan.entry1) > 0) ? Number(serverPlan.entry1) : price;
+      const targetVal = (hasServerPlan && Number(serverPlan.t1) > 0) ? Number(serverPlan.t1) : optPlan.target1;
+      const stopVal = (hasServerPlan && Number(serverPlan.stop) > 0) ? Number(serverPlan.stop) : optPlan.stop;
+      window.__appliedPlan = hasServerPlan ? serverPlan : optPlan;
+      window.__appliedPlanSource = hasServerPlan ? "tomorrow" : "optimal";
 
       $("stockName").value = displayName;
       window.__lastAutoStockName = displayName;
@@ -6720,9 +6921,9 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       $("currencyMode").value = "KRW";
       $("positionType").value = "new";
       $("currentPrice").value = price;
-      $("entryPrice").value = price;
-      $("targetPrice").value = plan.target1;
-      $("stopPrice").value = plan.stop;
+      $("entryPrice").value = entryVal;
+      $("targetPrice").value = targetVal;
+      $("stopPrice").value = stopVal;
       if (typeof window.__markStockConfirmed === "function") window.__markStockConfirmed(displayName, item.code);
       if (typeof window.__setRecommendSharesForCurrent === "function") window.__setRecommendSharesForCurrent();
       if ($("flagChasing")) $("flagChasing").checked = pct >= 15;
@@ -6730,8 +6931,12 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       const qBox = $("quoteStatusBox");
       if (qBox) {
         qBox.className = "mt-2 p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-900 leading-relaxed";
-        qBox.innerHTML = `<strong>${escTomorrow(displayName)}</strong> · ${escTomorrow(item.market || "")} · ${Math.round(price).toLocaleString("ko-KR")}원 (<span class="font-bold text-rose-600">${pct > 0 ? "+" : ""}${pct.toFixed(2)}%</span>) · ${escTomorrow(item.type || "")} · 종합 ${Number(item.score) || 0}점 — 최적 목표가·손절가를 적용했습니다. [🔍 시세 불러와서 분석]을 누르면 공식 재무·공시까지 점검합니다.`;
+        qBox.innerHTML = `<strong>${escTomorrow(displayName)}</strong> · ${escTomorrow(item.market || "")} · ${Math.round(price).toLocaleString("ko-KR")}원 (<span class="font-bold text-rose-600">${pct > 0 ? "+" : ""}${pct.toFixed(2)}%</span>) · ${escTomorrow(item.type || "")} · 종합 ${Number(item.score) || 0}점 — ${hasServerPlan ? "내일장 서버 계획(진입·목표·손절)" : "최적 목표가·손절가"}를 적용했습니다. [🔍 시세 불러와서 분석]을 누르면 공식 재무·공시까지 점검합니다.`;
       }
+
+      // [v17.2] F2: 목록 제공 재무로 카드 표시 + '가정치' 노란 배지 (공식 ?q=는 아래에서 자동 1회)
+      window.__latestQuoteData = null;
+      if (typeof showListEstimateFundamentals === "function") showListEstimateFundamentals(item, fundObj);
 
       if (typeof showToast === "function") showToast(`${displayName} 내일장 유망 후보 — 원칙 판독 준비 완료`);
       if (typeof updateAnalyzer === "function") updateAnalyzer();
@@ -6742,6 +6947,9 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       if (window.innerWidth < 1024 && guideCard) {
         guideCard.scrollIntoView({ behavior: "smooth", block: "start" });
       }
+
+      // [v17.2] F2: 공식 시세 ?q=<code> 자동 1회 — 성공 시 배지 녹색 전환·현재가/차트 갱신, 플랜은 유지
+      if (typeof startListAutoQuote === "function") startListAutoQuote(item);
     }
 
     if ($("loadTomorrowBtn")) {
