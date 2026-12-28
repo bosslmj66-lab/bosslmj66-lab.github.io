@@ -6747,7 +6747,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           const statTxt = (st.scoredCount !== undefined)
             ? ` (후보 ${st.candidateCount !== undefined ? st.candidateCount : "-"} → 채점 ${st.scoredCount} → 실전 ${st.practicalCount !== undefined ? st.practicalCount : pracN} · 제외: 추격 ${st.excludedChaseCount !== undefined ? st.excludedChaseCount : "-"}·유동성 ${st.excludedLiquidityCount !== undefined ? st.excludedLiquidityCount : "-"}·테마 ${st.excludedThemeCount !== undefined ? st.excludedThemeCount : "-"}${extraExclTxt})`
             : "";
-          filterEl.innerHTML = `🛡️ <b>실전 후보 ${pracN}/${items.length}종목</b> — 서버에서 거래대금 30억원 미만·같은 테마 2종목 초과를 선정 단계에서 제외하고, 화면에서도 교차 확인했습니다.${escTomorrow(statTxt)} 테마 없는 종목은 묶음 제한 없이 개별 평가합니다.${(lowN || overN) ? ` 화면 교차확인 제외: 유동성 ${lowN}·테마 ${overN}종목.` : ""}`;
+          filterEl.innerHTML = `<details class="cursor-pointer"><summary class="font-bold text-slate-800">🛡️ 실전 후보 <b>${pracN}/${items.length}종목</b> <span class="font-normal text-slate-500 text-[10px]">(눌러서 필터 상세 보기)</span></summary><div class="mt-1 text-[10px] text-slate-600 leading-relaxed">거래대금 30억원 미만·같은 테마 2종목 초과 종목을 제외했습니다.${escTomorrow(statTxt)}${(lowN || overN) ? ` 화면 교차확인 제외: 유동성 ${lowN}·테마 ${overN}종목.` : ""}</div></details>`;
           filterEl.classList.remove("hidden");
         } else { filterEl.classList.add("hidden"); filterEl.innerHTML = ""; }
       }
