@@ -193,13 +193,13 @@
       </div>
 
       <!-- [추가 2] 한눈에 보는 실전 결론 카드 -->
-      <div id="actionGuideCard" class="card p-4 sm:p-5 space-y-3.5 border-l-4 border-l-emerald-500 bg-gradient-to-br from-white to-slate-50/70">
+      <div id="actionGuideCard" class="card p-4 sm:p-5 space-y-3.5 border-l-4 border-l-slate-300 bg-white">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
             <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🎯 한눈에 보는 실전 결론</h2>
-            <span id="guideVerdictBadge" class="px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-emerald-100 text-emerald-800 whitespace-nowrap">매수 가능 · 분할 진입</span>
+            <span id="guideVerdictBadge" class="px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-slate-200 text-slate-700 whitespace-nowrap">미판독 · 종목 선택 전</span>
           </div>
-          <span id="guideScore" class="text-sm font-extrabold text-slate-900 whitespace-nowrap">원칙 점수 78점</span>
+          <span id="guideScore" class="text-sm font-extrabold text-slate-900 whitespace-nowrap">원칙 점수 —</span>
         </div>
         <div id="guideStockLine" class="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-0.5">
           <span id="guideStockName" class="text-lg sm:text-2xl font-extrabold text-slate-900 break-words">-</span>
@@ -207,7 +207,7 @@
           <span id="guideStockChange" class="text-base sm:text-xl font-extrabold text-slate-500 whitespace-nowrap">-</span>
         </div>
         <p id="guideActionLine" class="text-sm font-semibold text-slate-800 leading-relaxed">
-          종목을 선택하거나 [🔍 시세 불러와서 분석]을 누르면 최적 진입·익절·손절 플랜이 여기에 요약됩니다.
+          종목을 불러오면 원칙 점수가 계산됩니다. 기본값으로 미리 매수 판정을 띄우지 않습니다.
         </p>
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
           <div class="p-2.5 rounded-xl bg-white border border-slate-200 min-w-0">
@@ -437,9 +437,9 @@
               <div>
                 <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
                   <label for="scoreEarnings">실적·현금흐름 추세</label>
-                  <span id="valEarnings" class="text-slate-900">4 / 5</span>
+                  <span id="valEarnings" class="text-slate-900">3 / 5</span>
                 </div>
-                <input id="scoreEarnings" type="range" min="1" max="5" value="4" class="w-full range-slider" />
+                <input id="scoreEarnings" type="range" min="1" max="5" value="3" class="w-full range-slider" />
               </div>
               <div>
                 <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
@@ -451,16 +451,16 @@
               <div>
                 <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
                   <label for="scoreThesis">매수 근거 명확성(공시·데이터)</label>
-                  <span id="valThesis" class="text-slate-900">4 / 5</span>
+                  <span id="valThesis" class="text-slate-900">3 / 5</span>
                 </div>
-                <input id="scoreThesis" type="range" min="1" max="5" value="4" class="w-full range-slider" />
+                <input id="scoreThesis" type="range" min="1" max="5" value="3" class="w-full range-slider" />
               </div>
               <div>
                 <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
                   <label for="scoreCalm">심리적 평온함(흔들림 없음)</label>
-                  <span id="valCalm" class="text-slate-900">4 / 5</span>
+                  <span id="valCalm" class="text-slate-900">3 / 5</span>
                 </div>
-                <input id="scoreCalm" type="range" min="1" max="5" value="4" class="w-full range-slider" />
+                <input id="scoreCalm" type="range" min="1" max="5" value="3" class="w-full range-slider" />
               </div>
             </div>
 
@@ -535,17 +535,17 @@
         <!-- Right Dashboard -->
         <div class="lg:col-span-7 space-y-5">
           <!-- Verdict Banner -->
-          <div id="verdictCard" class="card p-5 border-l-4 border-l-emerald-500">
+          <div id="verdictCard" class="card p-5 border-l-4 border-l-slate-300">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
               <div class="flex items-center gap-2">
-                <span id="verdictBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">원칙 부합 · 보유/관찰</span>
-                <span id="rrBadge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">손익비 1 : 1.53</span>
+                <span id="verdictBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-700">미판독 · 종목 선택 전</span>
+                <span id="rrBadge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">손익비 대기</span>
               </div>
-              <span id="disciplineScoreText" class="text-sm font-extrabold text-slate-900">원칙 점수 78점</span>
+              <span id="disciplineScoreText" class="text-sm font-extrabold text-slate-900">원칙 점수 —</span>
             </div>
-            <h3 id="verdictTitle" class="text-lg font-bold text-slate-900">현재 계획은 설정된 원칙 범위 안에 있습니다.</h3>
+            <h3 id="verdictTitle" class="text-lg font-bold text-slate-900">종목을 불러오면 원칙 점수가 계산됩니다</h3>
             <p id="verdictDesc" class="text-sm text-slate-600 mt-1">
-              손절 기준과 비중 한도가 안정적입니다. 단기 뉴스에 흔들리지 말고 목표가·손절가 기준을 유지하세요.
+              기본값으로 미리 매수 판정을 띄우지 않습니다.
             </p>
             <p class="term-help text-[11px] text-slate-500 mt-1" title="손익비 = 잃을 돈 1원당 벌 수 있는 돈입니다 (1:1.5면 1원 걸고 1.5원 번다)">손익비 = 잃을 돈 1원당 벌 수 있는 돈입니다 (1:1.5면 1원 걸고 1.5원 번다)</p>
             <div id="warningList" class="mt-3 space-y-1.5"></div>
@@ -1662,6 +1662,9 @@
     window.__lastAutoStockName = "";
     window.__stockPending = false;
     window.__stockConfirmed = false;
+    // [v17.3] ⑤ 주관 점수 슬라이더를 사용자가 직접 조작했는지 / 공식·목록 재무로 자동 반영됐는지
+    window.__scoreManualTouched = false;
+    window.__scoreAutoFilled = false;
     window.__confirmedStockName = "";
     window.__activeStockCode = "";
     window.__focusClearedPrev = "";
@@ -1814,7 +1817,16 @@
         }
         if (parsed.analyzerInputs) {
           applyAnalyzerInputState(parsed.analyzerInputs);
+          // [v17.3] 구버전 기본값(4·3·4·4)이 조작 없이 저장돼 있으면 중립(3·3·3·3)으로 되돌린다
+          if (parsed.scoreManualTouched !== true && parsed.scoreAutoFilled !== true) {
+            const legacySliders = ["scoreEarnings", "scoreValuation", "scoreThesis", "scoreCalm"].map(id => $(id) ? $(id).value : "");
+            if (legacySliders.join("") === "4344") {
+              $("scoreEarnings").value = 3; $("scoreValuation").value = 3; $("scoreThesis").value = 3; $("scoreCalm").value = 3;
+            }
+          }
         }
+        if (parsed.scoreManualTouched === true) window.__scoreManualTouched = true;
+        if (parsed.scoreAutoFilled === true) window.__scoreAutoFilled = true;
         sanitizeRestoredAnalyzerState();
         if (parsed.circuitBreaker) {
           if (parsed.circuitBreaker.currentDd !== undefined) $("cbCurrentDd").value = parsed.circuitBreaker.currentDd;
@@ -1831,6 +1843,8 @@
           profile: PROFILE_STATE,
           logs: decisionLogs.slice(0, 20),
           analyzerInputs: getAnalyzerInputState(),
+          scoreManualTouched: Boolean(window.__scoreManualTouched),
+          scoreAutoFilled: Boolean(window.__scoreAutoFilled),
           circuitBreaker: {
             currentDd: $("cbCurrentDd").value,
             maxDd: $("cbMaxDd").value
@@ -2202,12 +2216,18 @@
       }
 
       const noConfirmed = !window.__stockConfirmed || !(Number($("currentPrice").value) > 0);
-      if (noConfirmed) {
-        badgeText = "종목 입력 대기";
+      // [v17.3] ⑤ 종목 선택 전 & 주관 점수 슬라이더 미조작 상태 — 기본값으로 매수 판정을 미리 띄우지 않는다
+      const neutralPending = noConfirmed && !window.__scoreManualTouched;
+      if (neutralPending) {
+        badgeText = "미판독 · 종목 선택 전";
         badgeCls = "bg-slate-200 text-slate-700";
         borderCls = "border-l-slate-300";
-        titleText = "종목을 입력하고 시세를 불러와 주세요.";
-        descText = "종목명 또는 코드를 입력한 뒤 [🔍 시세 불러와서 분석]을 누르면 목표가·손절가·눌림목 추천 진입가와 예상 손익이 계산됩니다.";
+        titleText = "종목을 불러오면 원칙 점수가 계산됩니다";
+        descText = "기본값으로 미리 매수 판정을 띄우지 않습니다.";
+      } else if (noConfirmed) {
+        // 사용자가 슬라이더를 직접 조작한 경우: 점수는 정상 계산하되 종목 전 안내를 함께 표시
+        titleText = "채점 점수가 반영됐습니다 — 종목을 불러오면 최종 판정이 계산됩니다";
+        descText = "주관 점수 기준 원칙 점수입니다. 종목 시세를 불러오면 손익비·비중·공시까지 함께 판정합니다.";
       }
 
       const vCard = $("verdictCard");
@@ -2215,12 +2235,12 @@
       $("verdictBadge").className = `px-2.5 py-1 rounded-full text-xs font-bold ${badgeCls}`;
       $("verdictBadge").textContent = badgeText;
       $("rrBadge").textContent = noConfirmed ? "손익비 대기" : (rrRatio > 0 ? `순손익비 1 : ${rrRatio.toFixed(2)}` : "손익비 계산 불가");
-      $("disciplineScoreText").textContent = noConfirmed ? "원칙 점수 —" : `원칙 점수 ${score}점`;
+      $("disciplineScoreText").textContent = neutralPending ? "원칙 점수 —" : `원칙 점수 ${score}점`;
       $("verdictTitle").textContent = titleText;
       $("verdictDesc").textContent = descText;
 
       const warnContainer = $("warningList");
-      warnContainer.innerHTML = noConfirmed
+      warnContainer.innerHTML = neutralPending
         ? `<div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">• 종목을 조회하면 원칙 위반·경고 항목이 여기에 표시됩니다.</div>`
         : (warnings.length
           ? warnings.map(w => `<div class="text-xs text-rose-700 bg-rose-50 border border-rose-100 rounded-lg px-3 py-1.5">• ${w}</div>`).join("")
@@ -2228,7 +2248,9 @@
 
       // Briefing text
       const today = new Date().toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" });
-      const briefing = `[${today} 아침 원칙 브리핑]
+      const briefing = neutralPending
+        ? `[${today} 아침 원칙 브리핑]\n• 종목 미확정 — 종목을 불러오면 원칙 점수가 계산됩니다. (기본값으로 미리 매수 판정을 띄우지 않습니다.)`
+        : `[${today} 아침 원칙 브리핑]
 • 종목: ${name} (${shares.toLocaleString("ko-KR")}주 / 비중 ${weightPct.toFixed(1)}% / ${currency} / ${isNewEntry ? "신규 진입" : "기존 보유"})
 • 현재가: ${fmtMoney(current, currency)} (평단 ${fmtMoney(entry, currency)} / 수익률 ${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(2)}%)
 • 목표가/손절가: ${fmtMoney(target, currency)} / ${fmtMoney(stop, currency)} (순손익비 ${rrRatio > 0 ? "1:" + rrRatio.toFixed(2) : "미설정"})
@@ -2287,7 +2309,7 @@
         ]
       });
 
-      window.__latestAnalysis = {
+      window.__latestAnalysis = neutralPending ? null : {
         date: today,
         name,
         verdict: badgeText,
@@ -2461,7 +2483,7 @@
       if (!guideConfirmed) {
         $("actionGuideCard").className = "card p-4 sm:p-5 space-y-3.5 border-l-4 border-l-slate-300 bg-white";
         $("guideVerdictBadge").className = "px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-slate-200 text-slate-700 whitespace-nowrap";
-        $("guideVerdictBadge").textContent = "종목 입력 대기";
+        $("guideVerdictBadge").textContent = "미판독 · 종목 선택 전";
         $("guideScore").textContent = "원칙 점수 —";
         if ($("guideStockName")) $("guideStockName").textContent = "종목 미확정 — 시세 조회 후 표시";
         if ($("guideStockPrice")) $("guideStockPrice").textContent = "현재가 —";
@@ -2469,7 +2491,7 @@
           $("guideStockChange").textContent = "등락률 -";
           $("guideStockChange").className = "text-base sm:text-xl font-extrabold text-slate-500 whitespace-nowrap";
         }
-        $("guideActionLine").textContent = "종목명·코드를 입력하고 [🔍 시세 불러와서 분석]을 누르면 최적 목표가·손절가와 눌림목 추천 진입가가 여기에 표시됩니다.";
+        $("guideActionLine").textContent = "종목을 불러오면 원칙 점수가 계산됩니다. 기본값으로 미리 매수 판정을 띄우지 않습니다.";
         ["guideTarget1", "guideTarget2", "guideStop", "guideRR", "guideInvest", "guideMaxLoss"].forEach(id => { if ($(id)) $(id).textContent = "-"; });
         if ($("guideEntryLevels")) $("guideEntryLevels").textContent = "1차 - · 2차 -";
         if ($("guideEntryReason")) $("guideEntryReason").textContent = "시세를 불러오면 60일 일봉의 5일선·20일선·단기 지지선·이격도를 반영해 1차/2차 분할 진입 구간을 산출합니다.";
@@ -2925,10 +2947,12 @@
       $("sectorExisting").value = 3000000;
       $("otherSectorExisting").value = 0;
       $("minCashPct").value = 20;
-      $("scoreEarnings").value = 4;
+      $("scoreEarnings").value = 3;
       $("scoreValuation").value = 3;
-      $("scoreThesis").value = 4;
-      $("scoreCalm").value = 4;
+      $("scoreThesis").value = 3;
+      $("scoreCalm").value = 3;
+      window.__scoreManualTouched = false;
+      window.__scoreAutoFilled = false;
       $("flagChasing").checked = false;
       $("flagNoStop").checked = false;
       if (confirmedCode) {
@@ -3496,6 +3520,7 @@
       $("scoreValuation").value = V;
       $("scoreThesis").value = T;
       $("scoreCalm").value = C;
+      window.__scoreAutoFilled = true;
 
       const noteText = `자동 반영: 실적 ${E}/5 · 밸류 ${V}/5 · 근거 ${T}/5 · 평온 ${C}/5 (직접 조정 가능)`;
       const noteEl = $("fundAutoNote");
@@ -5012,14 +5037,16 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         qBox.innerHTML = `<strong>${escFund(displayName)}</strong> · ${escFund(item.market || "")} · ${Math.round(price).toLocaleString("ko-KR")}원 (<span class="font-bold text-rose-600">${pct > 0 ? "+" : ""}${pct.toFixed(2)}%</span>) · ${escFund(item.themeName || "")} 테마 · 저평가 가치투자 후보 — 최적 플랜을 적용했습니다. [🔍 시세 불러와서 분석]을 누르면 공식 재무·공시까지 점검합니다.`;
       }
       showToast(`${item.name} — 최적 플랜을 적용했습니다.`);
+      // [v17.3] 목록 제공(가정치) 재무를 주관 점수에 자동 반영한 뒤 판정한다
+      window.__latestQuoteData = null;
+      if (typeof showListEstimateFundamentals === "function") showListEstimateFundamentals(item, fundObj);
+      if (typeof applyFundamentalSuggestion === "function") applyFundamentalSuggestion(window.__themeLeaderData);
       updateAnalyzer();
       updateRedTeamPrompt();
       saveState();
       // [v17.2] F2: 목록 제공 재무 가정치 배지 + 공식 ?q=<code> 자동 1회 (플랜 유지)
       window.__appliedPlan = plan;
       window.__appliedPlanSource = "list";
-      window.__latestQuoteData = null;
-      if (typeof showListEstimateFundamentals === "function") showListEstimateFundamentals(item, fundObj);
       if (typeof startListAutoQuote === "function") startListAutoQuote(item);
       if (window.innerWidth < 1024 && $("actionGuideCard")) {
         $("actionGuideCard").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -5075,14 +5102,16 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       }
 
       showToast(`${theme.name} 주도주 ${leader.name} — 최적 플랜을 적용했습니다.`);
+      // [v17.3] 목록 제공(가정치) 재무를 주관 점수에 자동 반영한 뒤 판정한다
+      window.__latestQuoteData = null;
+      if (typeof showListEstimateFundamentals === "function") showListEstimateFundamentals(leader, fundObj);
+      if (typeof applyFundamentalSuggestion === "function") applyFundamentalSuggestion(window.__themeLeaderData);
       updateAnalyzer();
       updateRedTeamPrompt();
       saveState();
       // [v17.2] F2: 목록 제공 재무 가정치 배지 + 공식 ?q=<code> 자동 1회 (플랜 유지)
       window.__appliedPlan = plan;
       window.__appliedPlanSource = "list";
-      window.__latestQuoteData = null;
-      if (typeof showListEstimateFundamentals === "function") showListEstimateFundamentals(leader, fundObj);
       if (typeof startListAutoQuote === "function") startListAutoQuote(leader);
 
       if (window.innerWidth < 1024 && $("actionGuideCard")) {
@@ -5110,17 +5139,16 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         "scoreEarnings", "scoreValuation", "scoreThesis", "scoreCalm",
         "flagChasing", "flagNoStop"
       ];
+      const scoreSliderIds = ["scoreEarnings", "scoreValuation", "scoreThesis", "scoreCalm"];
       analyzerInputs.forEach(id => {
-        $(id).addEventListener("input", () => {
+        const onAnalyzerEdit = () => {
+          if (scoreSliderIds.indexOf(id) >= 0) window.__scoreManualTouched = true;
           updateAnalyzer();
           updateRedTeamPrompt();
           saveState();
-        });
-        $(id).addEventListener("change", () => {
-          updateAnalyzer();
-          updateRedTeamPrompt();
-          saveState();
-        });
+        };
+        $(id).addEventListener("input", onAnalyzerEdit);
+        $(id).addEventListener("change", onAnalyzerEdit);
       });
 
       ["qMdd", "qWeakness", "qHorizon", "qMaxWeight", "qRiskPerTrade", "qTakeProfit", "qTone"].forEach(id => {
@@ -6985,6 +7013,8 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       // [v17.2] F2: 목록 제공 재무로 카드 표시 + '가정치' 노란 배지 (공식 ?q=는 아래에서 자동 1회)
       window.__latestQuoteData = null;
       if (typeof showListEstimateFundamentals === "function") showListEstimateFundamentals(item, fundObj);
+      // [v17.3] 목록 제공(가정치) 재무를 주관 점수에 자동 반영한 뒤 판정한다
+      if (typeof applyFundamentalSuggestion === "function") applyFundamentalSuggestion(window.__themeLeaderData);
 
       if (typeof showToast === "function") showToast(`${displayName} 내일장 유망 후보 — 원칙 판독 준비 완료`);
       if (typeof updateAnalyzer === "function") updateAnalyzer();
