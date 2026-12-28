@@ -6673,6 +6673,29 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       el.classList.remove("hidden");
     }
 
+    // [v17.2] 0종목 빈 목록 안내용 제외 사유 집계 — 실제 응답(stats 카운터 + excluded의 '위험 공시' reason)만 센다
+    function summarizeTomorrowExclusions(data) {
+      const st = (data && data.stats) || {};
+      const exclList = (data && Array.isArray(data.excluded)) ? data.excluded : [];
+      const resistN = Number(st.excludedResistanceCount) || 0;
+      const trendN = Number(st.excludedTrendCount) || 0;
+      const rrN = Number(st.excludedRRCount) || 0;
+      // '위험 공시' 하드 제외는 stats에 전용 카운터가 없어 excluded[].reason("위험 공시: ...")으로 집계
+      const riskN = exclList.reduce((n, x) => n + (/^\s*위험\s*공시/.test(String((x && x.reason) || "")) ? 1 : 0), 0);
+      const parts = [];
+      if (resistN > 0) parts.push({ label: "저항 1R 미만", n: resistN });
+      if (trendN > 0) parts.push({ label: "60일선 역배열", n: trendN });
+      if (rrN > 0) parts.push({ label: "손익비 부족", n: rrN });
+      if (riskN > 0) parts.push({ label: "위험공시", n: riskN });
+      return {
+        candN: Number(st.candidateCount) || 0,
+        finalistsChecked: Number(st.finalistsChecked) || 0,
+        parts: parts,
+        sum: resistN + trendN + rrN + riskN,
+        budgetHit: st.budgetHit === true
+      };
+    }
+
     function renderTomorrowList(data) {
       const listEl = $("tomorrowList");
       const chaseEl = $("tomorrowChaseWarn");
@@ -6701,7 +6724,26 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         } else { filterEl.classList.add("hidden"); filterEl.innerHTML = ""; }
       }
       if (!items.length) {
-        listEl.innerHTML = `<div class="lg:col-span-2 rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 text-center">조건(+1%~+11.99%)에 맞는 후보가 없습니다.</div>`;
+        // [v17.2] 0종목 빈 목록 안내 — 후보가 있었는데 원칙 필터에서 모두 빠진 경우 실제 제외 사유를 보여 준다
+        const exs = summarizeTomorrowExclusions(data);
+        if (exs.candN > 0 && exs.parts.length) {
+          const budgetLine = exs.budgetHit
+            ? `<div class="text-[11px] font-semibold text-amber-800 break-words">⏳ 시간 예산으로 후보 일부만 점검했습니다 — 다시 불러오면 보완됩니다.</div>`
+            : "";
+          listEl.innerHTML = `
+            <div data-tomorrow-empty="filtered" class="lg:col-span-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center space-y-2">
+              <div class="text-sm font-extrabold text-slate-800 break-words">오늘은 무리해서 들어갈 종목이 없습니다.</div>
+              <div class="flex flex-wrap items-center justify-center gap-1.5">
+                <span class="text-xs text-slate-600">후보 ${exs.candN}종목 중</span>
+                ${exs.parts.map(p => `<span class="px-2 py-0.5 rounded-full bg-white border border-slate-300 text-[11px] font-bold text-slate-700 whitespace-nowrap">${escTomorrow(p.label)} ${p.n}종목</span>`).join("")}
+                <span class="text-xs font-bold text-slate-700">제외</span>
+              </div>
+              ${budgetLine}
+              <div class="text-[11px] text-slate-500 break-words">원칙대로 쉬어 가는 것도 수익을 지키는 방법입니다.</div>
+            </div>`;
+        } else {
+          listEl.innerHTML = `<div class="lg:col-span-2 rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 text-center">조건(+1%~+11.99%)에 맞는 후보가 없습니다.</div>`;
+        }
       } else {
         listEl.innerHTML = items.map((item, i) => {
           const pct = Number(item.changePct) || 0;
@@ -6842,6 +6884,12 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
 
         if (statusEl) {
           const candText = (data.stats && data.stats.candidateCount) ? ` (후보 ${data.stats.candidateCount}종목 중)` : "";
+          // [v17.2] 0종목 + 후보 전원이 원칙 필터에서 제외된 경우 요약줄 문구 보완
+          const exs = summarizeTomorrowExclusions(data);
+          const allFilteredOut = tomorrowDataCache.length === 0 && exs.candN > 0 && exs.parts.length > 0 && exs.sum === exs.candN && exs.finalistsChecked >= exs.candN;
+          const baseStatusTxt = allFilteredOut
+            ? `오늘 시장 온도와 종합 100점 기준 상위 0종목 — 후보 ${exs.candN}종목 모두 원칙 필터에서 제외됐습니다.`
+            : `오늘 시장 온도와 종합 100점 기준 상위 ${tomorrowDataCache.length}종목을 선별했습니다.${candText}`;
           // [v17.2] F4: 부분결과(partial)·장중 OPEN(잠정) 배너
           const notices = [];
           if (data.partial === true) {
@@ -6854,7 +6902,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           statusEl.className = isWarn
             ? "text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold leading-relaxed"
             : "text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 font-semibold";
-          statusEl.textContent = `오늘 시장 온도와 종합 100점 기준 상위 ${tomorrowDataCache.length}종목을 선별했습니다.${candText}` +
+          statusEl.textContent = baseStatusTxt +
             (isWarn ? ` · ${notices.join(" · ")}` : "");
         }
         const dataDateEl = $("tomorrowDataDate");
