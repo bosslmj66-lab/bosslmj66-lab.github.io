@@ -6933,7 +6933,10 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       }
 
       try {
-        const res = await fetch(`${TOMORROW_PROXY_URL}?mode=tomorrow&limit=5`);
+        const forceNocache = !!(window.__tomorrowForceNocacheOnce);
+        window.__tomorrowForceNocacheOnce = false;
+        const qs = forceNocache ? "&nocache=1" : "";
+        const res = await fetch(`${TOMORROW_PROXY_URL}?mode=tomorrow&limit=5${qs}`);
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         if (!data || !data.ok || !Array.isArray(data.items)) {
@@ -6953,13 +6956,23 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           // [v17.2] 0종목 + 후보 전원이 원칙 필터에서 제외된 경우 요약줄 문구 보완
           const exs = summarizeTomorrowExclusions(data);
           const allFilteredOut = tomorrowDataCache.length === 0 && exs.candN > 0 && exs.parts.length > 0 && exs.sum === exs.candN && exs.finalistsChecked >= exs.candN;
+          const isBudgetZero = data.partial === true && tomorrowDataCache.length === 0 && !allFilteredOut && !!(data.stats && data.stats.budgetHit);
           const baseStatusTxt = allFilteredOut
             ? `오늘 시장 온도와 종합 100점 기준 상위 0종목 — 후보 ${exs.candN}종목 모두 원칙 필터에서 제외됐습니다.`
-            : `오늘 시장 온도와 종합 100점 기준 상위 ${tomorrowDataCache.length}종목을 선별했습니다.${candText}`;
+            : (isBudgetZero
+              ? "오늘 시장 온도와 종합 100점 기준 상위 0종목 — 시간 예산을 초과해 후보를 끝까지 평가하지 못했습니다."
+              : `오늘 시장 온도와 종합 100점 기준 상위 ${tomorrowDataCache.length}종목을 선별했습니다.${candText}`);
           // [v17.2] F4: 부분결과(partial)·장중 OPEN(잠정) 배너
           const notices = [];
           if (data.partial === true) {
-            notices.push(`⏳ 시간 예산으로 후보 일부만 평가됨(${tomorrowDataCache.length}/5) — 다시 불러오면 보완됩니다`);
+            window.__tomorrowForceNocacheOnce = true;
+            if (tomorrowDataCache.length === 0 && data.stats && data.stats.budgetHit) {
+              notices.push("⏳ 시간 예산 초과로 후보 전수를 못 보고 0건 반환 — 다음 클릭에 강제 재계산(nocache=1)");
+            } else {
+              notices.push(`⏳ 시간 예산으로 후보 일부만 평가됨(${tomorrowDataCache.length}/5) — 다시 불러오면 보완됩니다`);
+            }
+          } else {
+            window.__tomorrowForceNocacheOnce = false;
           }
           if (data.marketStatus === "OPEN") {
             notices.push("장중 조회 — 기준가는 현재가(잠정)이며 16:00 스냅샷이 공식 기록입니다");
