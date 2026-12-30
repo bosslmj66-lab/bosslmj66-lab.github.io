@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI 주식 원칙 분석기 — 리스크·레드팀 워크벤치</title>
   <!-- v17.5: 화면 단순화 3종(탭 정리 · 카드 상세/이월 입력 접기 · 관리자 키 숨기기) -->
+  <!-- v17.8: 모멘텀형 / 눌림목형 진입 규칙 분리(ENTRY_STYLE_RULES v1 · 카드 배지 · 진입 안내 · 갭 포기 +5%/+3%) -->
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
@@ -1656,6 +1657,8 @@
     const MAX_LOSS_PCT = -5;               // 1회 최대 손실 -5% (진입가 대비 손절 허용선)
     const MAX_CONCURRENT_POSITIONS = 5;    // 최대 동시 보유 5종목
     const LIQUIDITY_MIN_TRADING_VALUE = 3000000000;
+    // [v10.6] 모멘텀형/눌림목형 진입 규칙 (서버 ENTRY_STYLE_RULES v1 과 같은 기본값 — 서버 plan 없을 때 로컬 폴백)
+    const ENTRY_STYLE_RULES = { version: "v1", momentumHigh20Ratio: 0.97, momentumMinCloseStrengthPct: 75, momentumGapAbandonPct: 5, pullbackGapAbandonPct: 3 };
 
     const WEAKNESS_LABEL = {
       chasing: "추격매수 방지",
@@ -6243,6 +6246,35 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       const pd = (item && item.priceData) || {};
       const currency = "KRW";
       const tick = (v) => (typeof roundToTick === "function") ? roundToTick(v, currency) : Math.round(Number(v) || 0);
+      const ESR = (typeof ENTRY_STYLE_RULES !== "undefined" && ENTRY_STYLE_RULES) ? ENTRY_STYLE_RULES : { version: "v1", momentumHigh20Ratio: 0.97, momentumMinCloseStrengthPct: 75, momentumGapAbandonPct: 5, pullbackGapAbandonPct: 3 };
+      // [v10.6] 진입 유형 분류(지역 함수) — 서버 classifyEntryStyle_ 와 같은 규칙. high20=0·종가강도 누락은 눌림목형 기본값.
+      function classifyEntryStyle(e1, h20raw, csRaw) {
+        const e1v = Number(e1) || 0;
+        const h20v = Number(h20raw) || 0;
+        const csProvided = !(csRaw === null || csRaw === undefined || csRaw === "");
+        const cs = csProvided ? Number(csRaw) : NaN;
+        const ratioOk = (h20v > 0 && e1v > 0 && e1v >= h20v * ESR.momentumHigh20Ratio);
+        const csOk = isFinite(cs) && cs >= ESR.momentumMinCloseStrengthPct;
+        const isMom = ratioOk && csOk;
+        const gapPct = isMom ? ESR.momentumGapAbandonPct : ESR.pullbackGapAbandonPct;
+        const r2 = (v) => Math.round(v * 100) / 100;
+        const reason = isMom
+          ? `20일 고점 근접 + 종가 강도 ${r2(cs)}% ≥ ${ESR.momentumMinCloseStrengthPct}% — 돌파 추종`
+          : (!(h20v > 0) ? "20일 고점 정보 없음 — 눌림목형 기본"
+            : (!ratioOk ? `20일 고점 대비 ${r2((e1v / h20v - 1) * 100)}% (근접 기준 미달) — 눌림목형`
+              : (!csProvided || !isFinite(cs) ? "종가 강도 정보 없음 — 눌림목형 기본"
+                : `종가 강도 ${r2(cs)}% < ${ESR.momentumMinCloseStrengthPct}% — 눌림목형`)));
+        return {
+          entryStyle: isMom ? "momentum" : "pullback",
+          entryStyleLabel: isMom ? "모멘텀형" : "눌림목형",
+          entryStyleReason: reason,
+          entryGuide: isMom
+            ? `돌파 추종: 시가가 갭 포기선(+${gapPct}%) 미만이면 1차 진입 밴드에서 추격, 2차 눌림 분할은 축소·비활성 권장`
+            : `눌림 분할: 1차 진입 밴드 + 2차 눌림(5일선·ATR 지지) 분할 유지, 시가 +${gapPct}% 이상이면 추격 포기`,
+          entry2Policy: isMom ? "축소/비활성 권장 — 돌파 추종" : "분할 유지 — 5일선·ATR 지지",
+          gapAbandonPct: gapPct
+        };
+      }
       const sp = (item && item.plan && typeof item.plan === "object") ? item.plan : null;
       if (sp) {
         const pick = (a, b) => (a !== undefined && a !== null) ? a : b;
@@ -6253,20 +6285,32 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         const t1v = pick(t1, price * 1.15);
         const t2v = pick(t2, t1v);
         const t3v = pick(t3, t2v);
+        const srvE1 = tick(pick(sp.entry1, price));
+        const srvHigh20 = Number(sp.high20 != null ? sp.high20 : pd.high20) || 0;
+        const localStyle = classifyEntryStyle(srvE1, srvHigh20, pd.closeStrengthPct);
+        const srvStyle = (sp.entryStyle === "momentum" || sp.entryStyle === "pullback") ? sp.entryStyle : localStyle.entryStyle;
+        const srvGapPct = Number(sp.gapAbandonPct) > 0 ? Number(sp.gapAbandonPct)
+          : (srvStyle === "momentum" ? ESR.momentumGapAbandonPct : ESR.pullbackGapAbandonPct);
         return {
-          entry1: tick(pick(sp.entry1, price)),
+          entry1: srvE1,
           entry2: tick(pick(sp.entry2, price)),
           stop: tick(pick(sp.stop, price * 0.93)),
           target1: tick(t1v),
           target2: tick(t2v),
           target3: tick(t3v),
-          gapAbandon: tick(pick(sp.gapAbandon, price * 1.03)),
+          gapAbandon: tick(pick(sp.gapAbandon, price * (1 + srvGapPct / 100))),
           atr: tick(atrServer || 0),
           atrLabel: sp.atrLabel || atrLabel || "ATR14",
-          high20: Number(sp.high20 != null ? sp.high20 : pd.high20) || 0,
+          high20: srvHigh20,
           entryHigh: tick(pick(sp.entryHigh, price * 1.01)),
           resistanceCapped: Boolean(sp.resistanceCapped),
-          atrSource: "server"
+          atrSource: "server",
+          entryStyle: srvStyle,
+          entryStyleLabel: sp.entryStyleLabel || (srvStyle === "momentum" ? "모멘텀형" : "눌림목형"),
+          entryStyleReason: sp.entryStyleReason || localStyle.entryStyleReason,
+          entryGuide: sp.entryGuide || localStyle.entryGuide,
+          entry2Policy: sp.entry2Policy || localStyle.entry2Policy,
+          gapAbandonPct: srvGapPct
         };
       }
       const dayRange = Math.max(0, (Number(pd.high) || 0) - (Number(pd.low) || 0));
@@ -6277,11 +6321,16 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       const risk = price - stop;
       const ma5 = Number(pd.ma5) || 0;
       const entry2 = Math.max(stop + risk * 0.3, Math.min(price - 0.7 * atrVal, ma5 > 0 && ma5 < price ? ma5 : price - 0.7 * atrVal));
+      const e1Local = tick(price);
+      const localStyle = classifyEntryStyle(e1Local, Number(pd.high20) || 0, pd.closeStrengthPct);
+      const localGapPct = localStyle.gapAbandonPct;
       return {
-        entry1: tick(price), entry2: tick(entry2), stop: tick(stop),
+        entry1: e1Local, entry2: tick(entry2), stop: tick(stop),
         target1: tick(price + 1.5 * risk), target2: tick(price + 2.4 * risk), target3: tick(price + 3.5 * risk),
-        gapAbandon: tick(price * 1.03), atr: tick(atrVal), atrLabel: label, high20: Number(pd.high20) || 0,
-        entryHigh: tick(price * 1.01), resistanceCapped: false, atrSource: "local"
+        gapAbandon: tick(price * (1 + localGapPct / 100)), atr: tick(atrVal), atrLabel: label, high20: Number(pd.high20) || 0,
+        entryHigh: tick(price * 1.01), resistanceCapped: false, atrSource: "local",
+        entryStyle: localStyle.entryStyle, entryStyleLabel: localStyle.entryStyleLabel, entryStyleReason: localStyle.entryStyleReason,
+        entryGuide: localStyle.entryGuide, entry2Policy: localStyle.entry2Policy, gapAbandonPct: localGapPct
       };
     }
     function tomorrowPlanHtml(item, atr, atrLabel) {
@@ -6295,11 +6344,17 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
       const capLine = plan.resistanceCapped
         ? `<br><span class="font-bold text-amber-800">20일 고점 저항 ${fmtWon(plan.high20)}에서 1차 목표 제한</span>`
         : "";
+      const gapPct = Number(plan.gapAbandonPct) > 0 ? Number(plan.gapAbandonPct) : 3;
+      const isMom = plan.entryStyle === "momentum";
+      const styleBadge = isMom
+        ? `<span class="inline-block px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold whitespace-nowrap">[🚀 모멘텀형]</span>`
+        : `<span class="inline-block px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-extrabold whitespace-nowrap">[🌊 눌림목형]</span>`;
+      const guideLine = `<br><span class="text-[11px] text-violet-900">${styleBadge} ${escTomorrow(plan.entryGuide || "")}${plan.entry2Policy ? ` · 2차 진입: ${escTomorrow(plan.entry2Policy)}` : ""}</span>`;
       return `<div class="rounded-lg border border-violet-200 bg-violet-50/70 px-2.5 py-2 text-[11px] leading-relaxed text-violet-950">
-        <span class="font-extrabold">🎯 진입·목표 계획 (${escTomorrow(plan.atrLabel)} ${fmtWon(plan.atr)}, ${fmtPct(plan.atr / price * 100).replace("+", "")})</span><br>
+        <span class="font-extrabold">🎯 진입·목표 계획 (${escTomorrow(plan.atrLabel)} ${fmtWon(plan.atr)}, ${fmtPct(plan.atr / price * 100).replace("+", "")})</span>${guideLine}<br>
         1차 진입 ${entry1Text} · 2차 눌림 ${fmtWon(plan.entry2)}(50%) · 손절 ${fmtWon(plan.stop)} (${fmtPct((plan.stop / price - 1) * 100)}, 1.5×ATR)<br>
         1차 목표 ${fmtWon(plan.target1)} (${fmtPct((plan.target1 / price - 1) * 100)}, 40% 익절) · 2차 ${fmtWon(plan.target2)} (${fmtPct((plan.target2 / price - 1) * 100)}, 40%) · 3차 ${fmtWon(plan.target3)} (${fmtPct((plan.target3 / price - 1) * 100)}, 20%)${resist}${capLine}<br>
-        <span class="font-bold text-rose-700">내일 시가 ${fmtWon(plan.gapAbandon)} 이상(+3% 갭상승)이면 추격 포기</span> — 눌림 확인 후 재검토하세요. (제안값, 수익 보장 아님)
+        <span class="font-bold text-rose-700">내일 시가 ${fmtWon(plan.gapAbandon)} 이상(+${gapPct}% 갭상승)이면 추격 포기</span> — 눌림 확인 후 다시 점검하세요. (제안값, 수익 보장 아님)
       </div>`;
     }
     async function enrichTomorrowAtr(items) {
@@ -6386,6 +6441,12 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         atr: Number(sp.atr != null ? sp.atr : (sp.atr14 != null ? sp.atr14 : base.atr)) || 0,
         atrLabel: sp.atrLabel || base.atrLabel || "ATR14",
         gapAbandon: Number(sp.gapAbandon != null ? sp.gapAbandon : (base.gapAbandon || Math.round(e1 * 1.03))) || 0,
+        entryStyle: sp.entryStyle || base.entryStyle || "pullback",
+        entryStyleLabel: sp.entryStyleLabel || base.entryStyleLabel || "눌림목형",
+        entryStyleReason: sp.entryStyleReason || base.entryStyleReason || "",
+        entryGuide: sp.entryGuide || base.entryGuide || "",
+        entry2Policy: sp.entry2Policy || base.entry2Policy || "",
+        gapAbandonPct: Number(sp.gapAbandonPct) > 0 ? Number(sp.gapAbandonPct) : (Number(base.gapAbandonPct) || 3),
         resistanceCapped: Boolean(sp.resistanceCapped),
         atrSource: "server"
       });
@@ -6829,7 +6890,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           const statTxt = (st.scoredCount !== undefined)
             ? ` (후보 ${st.candidateCount !== undefined ? st.candidateCount : "-"} → 채점 ${st.scoredCount} → 실전 ${st.practicalCount !== undefined ? st.practicalCount : pracN} · 제외: 추격 ${st.excludedChaseCount !== undefined ? st.excludedChaseCount : "-"}·유동성 ${st.excludedLiquidityCount !== undefined ? st.excludedLiquidityCount : "-"}·테마 ${st.excludedThemeCount !== undefined ? st.excludedThemeCount : "-"}${extraExclTxt})`
             : "";
-          filterEl.innerHTML = `<details class="cursor-pointer"><summary class="font-bold text-slate-800">🛡️ 실전 후보 <b>${pracN}/${items.length}종목</b> <span class="font-normal text-slate-500 text-[10px]">(눌러서 필터 상세 보기)</span></summary><div class="mt-1 text-[10px] text-slate-600 leading-relaxed">거래대금 30억원 미만·같은 테마 2종목 초과 종목을 제외했습니다.${escTomorrow(statTxt)}${(lowN || overN) ? ` 화면 교차확인 제외: 유동성 ${lowN}·테마 ${overN}종목.` : ""}</div></details>`;
+          filterEl.innerHTML = `<details class="cursor-pointer"><summary class="font-bold text-slate-800">🛡️ 실전 후보 <b>${pracN}/${items.length}종목</b> <span class="font-normal text-slate-500 text-[10px]">(눌러서 필터 상세 보기)</span></summary><div class="mt-1 text-[10px] text-slate-600 leading-relaxed">거래대금 30억원 미만·같은 테마 2종목 초과 종목을 제외했습니다.${escTomorrow(statTxt)}${(lowN || overN) ? ` 화면 교차확인 제외: 유동성 ${lowN}·테마 ${overN}종목.` : ""} 진입 유형: 🚀 모멘텀형(20일 고점 97%↑·종가강도 75%↑, 갭 포기 +5%) / 🌊 눌림목형(기본, 갭 포기 +3%).</div></details>`;
           filterEl.classList.remove("hidden");
         } else { filterEl.classList.add("hidden"); filterEl.innerHTML = ""; }
       }
@@ -6900,6 +6961,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
             item._practical ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold whitespace-nowrap">✅ 실전 후보</span>` : `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold whitespace-nowrap">⛔ 실전 제외(참고)</span>`,
             item._lowLiquidity ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold whitespace-nowrap">⚠️ 거래대금 30억 미만</span>` : "",
             item._themeOver ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold whitespace-nowrap">⚠️ 같은 테마 ${item._themeOrder}번째 (최대 2종목)</span>` : "",
+            (item.plan && item.plan.entryStyle === "momentum" ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold whitespace-nowrap">🚀 모멘텀형</span>` : (item.plan ? `<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-extrabold whitespace-nowrap">🌊 눌림목형</span>` : "")),
             `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold whitespace-nowrap">테마: ${escTomorrow(item._themeName)}</span>`
           ].join("");
           return `
