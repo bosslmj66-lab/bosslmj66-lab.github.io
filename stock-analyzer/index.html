@@ -258,7 +258,7 @@
           이 탭을 열면 테마·재무·모멘텀을 종합해 저평가 가치주 5종목을 자동으로 선별합니다.
         </div>
         <div id="valueList" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
-        <p class="text-[11px] text-slate-400 leading-relaxed">실적(매출·영업이익 흑자·성장) + 건전성(부채비율·ROE·배당) + 저평가(PER·PBR) + 모멘텀(테마·수익률·추세·뉴스) 결합 선별 · 투자 자문 아님</p>
+        <p class="text-[11px] text-slate-400 leading-relaxed">실적(매출·영업이익 흑자·성장) + 건전성(부채비율·ROE·배당) + 저평가(PER·PBR) + 모멘텀(테마·수익률·추세·뉴스) 결합 선별 · 거래대금 30억 원 이상(미만·정보 없음 제외) · 투자 자문 아님</p>
       </div>
 
       <details id="alphaAdvancedAccordion" class="acc">
@@ -789,6 +789,10 @@
                 <label class="field-label text-xs font-semibold text-slate-600 mb-1" for="otherSectorExisting">타 섹터 기보유액</label>
                 <input id="otherSectorExisting" type="number" class="input-base" value="0" min="0" step="100000" />
               </div>
+              <div>
+                <label class="field-label text-xs font-semibold text-slate-600 mb-1" for="holdingCount">현재 보유 종목 수 (이 종목 제외)</label>
+                <input id="holdingCount" type="number" class="input-base" value="0" min="0" step="1" />
+              </div>
             </div>
           </div>
 
@@ -1191,6 +1195,7 @@
             </div>
           </div>
         <p class="text-[11px] text-slate-400">성향을 바꾸려면 아래 <strong>▼ 고급 도구</strong>의 역인터뷰 7문항에서 직접 조정할 수도 있습니다.</p>
+        <p class="text-[11px] text-slate-500">고정 원칙(v10.5): 1회 최대 손실 -5% · 최대 동시 보유 5종목 · 거래대금 30억 원 이상</p>
       </div>
 
     <div id="circuitBreakerCard" class="card p-3.5 mb-5 border-l-4 border-l-emerald-500 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
@@ -1208,7 +1213,7 @@
           <input id="cbMaxDd" type="number" step="1" value="-10" class="w-16 px-2 py-1 border border-slate-300 rounded-md bg-white text-slate-900 font-semibold" />
         </label>
       </div>
-      <p class="term-help w-full text-[11px] text-slate-500 leading-snug" title="서킷브레이커 = 계좌 손실이 정한 한도에 닿으면 신규 매수를 멈추는 안전장치입니다">서킷브레이커 = 계좌 손실이 정한 한도에 닿으면 신규 매수를 멈추는 안전장치입니다</p>
+      <p class="term-help w-full text-[11px] text-slate-500 leading-snug" title="서킷브레이커 = 계좌 손실이 정한 한도에 닿으면 신규 매수를 멈추는 안전장치입니다">서킷브레이커 = 계좌 손실이 정한 한도에 닿으면 신규 매수를 멈추는 안전장치입니다 · 1회 최대 손실 -5% · 최대 동시 보유 5종목은 종목 단위 고정 원칙이며, 위 계좌 손절 한도는 계좌 전체 낙폭 기준입니다.</p>
     </div>
 
       <details id="advancedToolsAccordion" class="acc">
@@ -1648,6 +1653,9 @@
     const STORAGE_KEY = "ai_stock_principle_workbench_v1";
     const QUOTE_PROXY_URL = "https://script.google.com/macros/s/AKfycbwAZjNrGy9eXpMUyEj2HDpa4pAynKlzab_Bb9_YJ0sr4D0OE4XW-Y8bEQn3wRLMZuK-/exec";
     const ADMIN_KEY_STORAGE = "ai_stock_admin_key_v1";
+    const MAX_LOSS_PCT = -5;               // 1회 최대 손실 -5% (진입가 대비 손절 허용선)
+    const MAX_CONCURRENT_POSITIONS = 5;    // 최대 동시 보유 5종목
+    const LIQUIDITY_MIN_TRADING_VALUE = 3000000000;
 
     const WEAKNESS_LABEL = {
       chasing: "추격매수 방지",
@@ -2140,6 +2148,18 @@
       // Warnings & Discipline Score
       const warnings = [];
       let score = 100;
+
+      const stopFromEntryPct = current > 0 ? ((stop - current) / current) * 100 : 0;
+      if (stopFromEntryPct < MAX_LOSS_PCT) {
+        warnings.push("1회 최대 손실 한도(-5%) 초과: 손절가가 진입가 대비 " + stopFromEntryPct.toFixed(1) + "%입니다. 손절가를 -5% 이내로 올리세요.");
+        score -= 15;
+      }
+      const holdingCount = Math.max(0, Number(($("holdingCount") && $("holdingCount").value) || 0) || 0);
+      const positionsAfter = holdingCount + (isNewEntry ? 1 : 0);
+      if (positionsAfter > MAX_CONCURRENT_POSITIONS) {
+        warnings.push("최대 동시 보유 " + MAX_CONCURRENT_POSITIONS + "종목 초과: 현재 " + holdingCount + "종목 보유" + (isNewEntry ? "에서 신규 1종목을 더하면 " : " 기준 ") + positionsAfter + "종목입니다.");
+        score -= 10;
+      }
 
       if (flagChasing) {
         warnings.push("추격매수 신호가 켜져 있습니다. 원칙상 단기 급등 추격 진입은 금지 대상입니다.");
@@ -3240,7 +3260,7 @@
         !(Number.isFinite(debt) && debt >= 150);
 
       const minRR = Number(PROFILE_STATE.minRR) || 1.5;
-      const stopPct = critical ? 5 : (strong ? 8 : 7);
+      const stopPct = Math.min(critical ? 5 : (strong ? 8 : 7), Math.abs(MAX_LOSS_PCT));
       const stop = roundToTick(p * (1 - stopPct / 100), currency);
       const target1 = findTargetForNetRR(p, stop, minRR, currency);
       const target2 = findTargetForNetRR(p, stop, minRR * (strong ? 1.8 : 1.5), currency);
@@ -3851,8 +3871,12 @@
           return `<span class="px-2 py-1 rounded-full text-[11px] font-semibold ${warn}">${sec}: ${pct.toFixed(1)}%</span>`;
         }).join(" ");
 
+      const overMaxPosWarn = rows.length > MAX_CONCURRENT_POSITIONS
+        ? `<div class="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">⚠️ 보유 ${rows.length}종목 — 최대 동시 보유 ${MAX_CONCURRENT_POSITIONS}종목 초과</div>`
+        : "";
       box.innerHTML = `
         <div class="space-y-2">
+          ${overMaxPosWarn}
           <div class="flex flex-wrap justify-between gap-2 text-slate-800">
             <span>총 보유 평가액: <strong>${fmtKRW(totalEval)}</strong> (${rows.length}종목)</span>
             <span>추정 현금 비중: <strong>${totalCapital > 0 ? cashPct.toFixed(1) + "%" : "총자금 입력 필요"}</strong></span>
@@ -4647,7 +4671,11 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           openAdminKeySettings();
           return;
         }
-        const data = await alertApiRequest("addalert", { code: code, name: name, currency: currency, target: target, stop: stop });
+        const latestQ = window.__latestQuoteData;
+        const qaEntry = (latestQ && Number(latestQ.price) > 0 && String(latestQ.code || "").trim() === code)
+          ? Number(latestQ.price)
+          : undefined;
+        const data = await alertApiRequest("addalert", { code: code, name: name, currency: currency, target: target, stop: stop, entry: qaEntry });
         if (!data || !data.ok) {
           const msg = (data && data.error === "unauthorized") ? "관리자 키가 올바르지 않습니다." : ((data && data.error) || "알림을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.");
           setQuickAlertError(msg);
@@ -4660,6 +4688,9 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         $("qaTarget").value = "";
         $("qaStop").value = "";
         showToast(`${name}(${code}) 목표 ${fmtMoney(target, currency)} · 손절 ${fmtMoney(stop, currency)} 감시 등록 완료`);
+        if (data.riskGuard && data.riskGuard.exceeded) {
+          setQuickAlertError((data.riskGuard.note || "1회 최대 손실 -5% 초과") + " (등록은 되었습니다)");
+        }
       } catch (err) {
         setQuickAlertError("알림을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.");
       } finally {
@@ -4717,7 +4748,8 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           showToast("먼저 📊 성적·알림 탭의 [🔧 고급 설정 · 관리자 키]에서 관리자 키를 저장해 주세요.");
           return;
         }
-        const data = await alertApiRequest("addalert", { code: code, name: name, currency: currency, target: target, stop: stop });
+        const entryVal = Number(($("entryPrice") && $("entryPrice").value) || ($("currentPrice") && $("currentPrice").value) || 0) || undefined;
+        const data = await alertApiRequest("addalert", { code: code, name: name, currency: currency, target: target, stop: stop, entry: entryVal });
         if (!data || !data.ok) {
           const msg = (data && data.error === "unauthorized") ? "관리자 키가 올바르지 않습니다. 📊 성적·알림 탭의 [🔧 고급 설정 · 관리자 키]에서 다시 저장해 주세요." : ((data && data.error) || "알림을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.");
           showToast(msg);
@@ -4727,6 +4759,9 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         alertItems = Array.isArray(data.items) ? data.items : alertItems;
         renderAlerts();
         showToast(`${name}(${code}) 목표 ${fmtMoney(target, currency)} · 손절 ${fmtMoney(stop, currency)} 장중 알림 등록 완료`);
+        if (data.riskGuard && data.riskGuard.exceeded) {
+          showToast((data.riskGuard.note || "1회 최대 손실 -5% 초과") + " — 경고 기준으로 표시합니다.", 3500);
+        }
       } catch (err) {
         showToast("알림을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.");
       } finally {
@@ -5013,7 +5048,9 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
         renderValueList(valueDataCache);
         if (st) {
           st.className = "text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2";
-          st.textContent = `저평가 가치주 ${valueDataCache.length}종목 선별 완료 (테마 ${data.stats && data.stats.themesScanned !== undefined ? data.stats.themesScanned : "-"}개 · 후보 풀 ${data.stats && data.stats.poolSize !== undefined ? data.stats.poolSize : "-"}종목 · 기준 ${data.criteria && data.criteria.tierUsed ? data.criteria.tierUsed : "-"} · 점수 만점 ${valueScoreMax}점, 100점 환산 병기)`;
+          const liqPassed = (data.stats && data.stats.liquidityPassedCount !== undefined) ? ` · 유동성 30억↑ 통과 ${data.stats.liquidityPassedCount}종목/제외 ${data.excludedLiquidityCount || 0}종목` : "";
+          const liqUnknown = data.excludedLiquidityUnknownCount ? ` · 정보 없음 ${data.excludedLiquidityUnknownCount}종목` : "";
+          st.textContent = `저평가 가치주 ${valueDataCache.length}종목 선별 완료 (테마 ${data.stats && data.stats.themesScanned !== undefined ? data.stats.themesScanned : "-"}개 · 후보 풀 ${data.stats && data.stats.poolSize !== undefined ? data.stats.poolSize : "-"}종목 · 기준 ${data.criteria && data.criteria.tierUsed ? data.criteria.tierUsed : "-"} · 점수 만점 ${valueScoreMax}점, 100점 환산 병기)${liqPassed}${liqUnknown}`;
         }
         if (updatedEl && data.generatedAtKst) updatedEl.textContent = `갱신 ${data.generatedAtKst}`;
       } catch (err) {
@@ -5525,7 +5562,7 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
             <p class="text-xs text-cyan-100/80">거래대금·등락률·리스크를 종합한 AI 원칙 상위 5종목</p>
           </div>
           <div class="space-y-2">${rowsHtml}</div>
-          <p class="text-[11px] text-slate-300/80 pt-1">과열·추격 구간(+25% 이상·투자경고)과 레버리지·인버스 ETN은 후순위로 선별합니다.</p>
+          <p class="text-[11px] text-slate-300/80 pt-1">과열·추격 구간(+25% 이상·투자경고)과 레버리지·인버스 ETN은 후순위로 선별합니다. 거래대금 30억 원 미만·정보 없음 종목은 제외합니다.</p>
         `;
 
         box.querySelectorAll(".top5-analyze-btn").forEach(btn => {
@@ -5559,13 +5596,23 @@ const BUILTIN_STOCK_POOL = [{"n":"삼성전자","c":"005930","m":"KOSPI"},{"n":"
           const res = await fetch(`${QUOTE_PROXY_URL}?mode=movers`);
           if (!res.ok) throw new Error("HTTP " + res.status);
           const data = await res.json();
-          if (!data || !data.ok || !Array.isArray(data.items) || !data.items.length) {
+          if (!data || !data.ok || !Array.isArray(data.items)) {
             throw new Error((data && data.error) || "급등주 데이터를 받지 못했습니다.");
+          }
+          const liqExcl = Number(data.excludedLiquidityCount || 0);
+          const liqUnk = Number(data.excludedLiquidityUnknownCount || 0);
+          if (!data.items.length) {
+            renderMoversTop5([]);
+            if (toggleBtn) toggleBtn.classList.add("hidden");
+            list.classList.add("hidden");
+            list.innerHTML = "";
+            status.textContent = `거래대금 30억 원 이상 급등주가 없습니다 (유동성 제외 ${liqExcl}종목)${liqUnk ? ` · 정보 없음 ${liqUnk}종목` : ""}`;
+            return;
           }
 
           const items = data.items.slice(0, 20);
           registerStockPoolItems(items);
-          status.textContent = `상승률 상위 ${items.length}종목 로드 완료 (최근 장 마감 기준)`;
+          status.textContent = `상승률 상위 ${items.length}종목 로드 완료 (최근 장 마감 기준) · 거래대금 30억↑ 통과 · 유동성 제외 ${liqExcl}종목${liqUnk ? ` (정보 없음 ${liqUnk}종목)` : ""}`;
           renderMoversTop5(items);
           if (toggleBtn) {
             toggleBtn.classList.remove("hidden");
