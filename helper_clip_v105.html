@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="robots" content="noindex"><title>v10.5 deploy helper</title></head>
+<body style="font-family:sans-serif;padding:20px">
+<h3>주식분석기 v10.5 (유동성 30억 확장 · 1회 최대 손실 -5% 경고 · 최대 동시 보유 5종목 경고) 배포 도우미</h3>
+<p id="st">불러오는 중…</p>
+<p id="chk">구문 확인: 대기</p>
+<p id="hash">해시: 대기</p>
+<button id="b" disabled style="padding:8px 14px">클립보드에 복사</button>
+<script>
+function fnv16(s){
+  var h=0x811c9dc5;
+  for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; }
+  return ('00000000'+h.toString(16)).slice(-8);
+}
+(async function(){
+  try {
+    var r = await fetch('Code.gs_v10.5_deploy.js?ts=' + Date.now());
+    window.__code = await r.text();
+    document.getElementById('st').textContent = '준비 완료 (' + window.__code.length + '자)';
+    document.getElementById('b').disabled = false;
+    try {
+      new Function(window.__code);
+      document.getElementById('chk').textContent = '구문 확인: OK';
+    } catch (e) {
+      document.getElementById('chk').textContent = '구문 확인 실패: ' + e;
+    }
+    document.getElementById('hash').textContent = '해시: ' + fnv16(window.__code);
+  } catch (e) {
+    document.getElementById('st').textContent = '오류: ' + e;
+  }
+})();
+document.getElementById('b').addEventListener('click', async function(){
+  try {
+    await navigator.clipboard.writeText(window.__code || '');
+    document.getElementById('st').textContent = '복사됨 (' + (window.__code || '').length + '자)';
+  } catch (e) {
+    document.getElementById('st').textContent = '복사 실패: ' + e;
+  }
+});
+</script>
+</body>
+</html>
